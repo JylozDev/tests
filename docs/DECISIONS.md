@@ -140,6 +140,31 @@ SHA-256 is stored separately for byte-exact restore proofs.
 **Date:** 2026-12-14
 **Status:** accepted (corrects the Unreal-only assumption)
 
+## D-12 - Offset packs are IL2CPP symbol packs, not Unreal RVA maps
+**Date:** 2026-12-14
+**Status:** accepted (supersedes the v1 schema)
+
+D-11 established the live build is Unity IL2CPP. The v1 pack still shipped
+`GWorld`/`GNames`/`GObjects`/`ProcessEvent`/`ActorRootComponent` - none of which
+exist here - so the feature layer had no vocabulary to resolve against.
+
+Unity exposes its own reflection API from `GameAssembly.dll`. `il2cpp_class_from_name`
+-> `il2cpp_class_get_field_from_name` -> `il2cpp_field_get_offset` yields a field
+offset at runtime with no RVA knowledge at all, and that survives any patch that
+moves code. Packs therefore describe *symbols* (assembly, namespace, class name
+candidates, field name candidates) and *chains*, not addresses.
+
+Resolution order is `il2cpp-api` -> `cached-rva` -> `signature`. A cached offset
+is only trusted while the header hash matches; on mismatch the pack demotes to
+name resolution and every entry is marked stale. Multiple name candidates per
+symbol are tried in order because Unity renames survive obfuscation poorly but
+are still the cheapest first guess.
+
+**Consequence:** a patch that renames a class degrades to "that one chain is
+missing", not "the pack is invalid". `verified` only flips true after two
+consecutive launches resolve the same offset. Schema is v2; the loader branches
+on `$schema` and v1 remains readable.
+
 The live install showed the plan's space-sim assumption does not match ROB RUN:
 it is **Unity IL2CPP**, not Unreal. Real shape: `EasyAntiCheat\` at the game
 root, `start_protected_game.exe` as the EAC bootstrap, the player exe named by

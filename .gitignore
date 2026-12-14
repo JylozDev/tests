@@ -1,0 +1,17 @@
+# build output - regenerate with build.ps1
+build/bin/
+build/obj/
+build/*.log
+*.ilk
+*.pdb
+*.obj
+*.lib
+*.exp
+
+# generated proxy scaffolding - regenerate with tools/genproxy.ps1
+build/proxy/
+
+# scratch
+*.tmp
+_t/
+'@ | Set-Content -Encoding utf8NoBOM .gitignore
