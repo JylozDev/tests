@@ -138,7 +138,7 @@ static void* SxGetP2P(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_Ge
 
 static void* SxAuthLogin(void* handle, const void* options, void* clientData, void (*done)(const void*)) {
     const char* id = nullptr;
-    if (options) std::memcpy(&id, static_cast<const uint8_t*>(options) + 16, sizeof(id));
+    if (options) std::memcpy(&id, static_cast<const uint8_t*>(options) + 8, sizeof(id));
     Log("Auth_Login id=%s -> Success", id ? id : "(null)");
     Defer(done, clientData, static_cast<int32_t>(kOk), [](uint8_t* b) { FillId(b, EpicId()); });
     return handle;
@@ -224,7 +224,7 @@ static uint32_t SxP2PSend(void*, const void*, const void*) { return kOk; }
 
 static uint32_t SxP2PSize(void*, const void*, uint32_t* outSize) {
     if (outSize) *outSize = 0;
-    return kOk;
+    return kNotFound;
 }
 
 static uint32_t SxP2PReceive(void*, const void*, void*, void*, void*, void*, uint32_t* outSize) {
@@ -325,7 +325,7 @@ uint32_t EOS_AntiCheatClient_EndSession(void*, const void*) {
 
 uint32_t EOS_AntiCheatClient_PollStatus(void*, const void*, void* outStatus) {
     if (++g_calls % 240 == 1) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
-    if (outStatus) std::memset(outStatus, 0, 32);
+    if (outStatus) *static_cast<int32_t*>(outStatus) = 0;  // EOS_ACVT_None
     return kOk;
 }
 

@@ -1,6 +1,6 @@
 ﻿**********************
 Début de la transcription Windows PowerShell
-Heure de début : 20261215001648
+Heure de début : 20261215002246
 Nom d'utilisateur : SIL3113\Administrator
 Utilisateur runAs :  SIL3113\Administrator
 Nom de la configuration : 
@@ -15,21 +15,4 @@ CLRVersion: 4.0.30319.42000
 WSManStackVersion: 3.0
 PSRemotingProtocolVersion: 2.3
 SerializationVersion: 1.1.0.1
-**********************
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_AddExternalIntegrityCatalog
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_BeginSession
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_EndSession
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_GetModuleBuildId
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_GetProtectMessageOutputLength
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_PollStatus
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ProtectMessage
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ReceiveMessageFromPeer
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ReceiveMessageFromServer
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_RegisterPeer
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_UnprotectMessage
-  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_UnregisterPeer
-  C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.lib : fatal error LNK1120: 12 unresolved externals
-**********************
-Fin de la transcription Windows PowerShell
-Heure de fin : 20261215001703
 **********************
