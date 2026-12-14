@@ -47,6 +47,7 @@ const char* EpicId() { static const char k[] = "0002a1b2c3d4e5f6a7b8c9d0e1f2a3b4
 const char* Puid() { static const char k[] = "0002b1c2d3e4f5a6b7c8d9e0f1a2b3c4"; return k; }
 const char* LobbyId() { static const char k[] = "0002c1d2e3f4a5b6c7d8e9f0a1b2c3d4"; return k; }
 const char* SessionName() { static const char k[] = "singularityx"; return k; }
+const char* DisplayName() { static const char k[] = "Player"; return k; }
 
 struct Pending {
     void (*fn)(const void*);
@@ -116,8 +117,31 @@ struct UnprotectOptions { int32_t apiVersion; const void* data; uint32_t dataLen
 struct BeginSessionOptions { int32_t apiVersion; void* localUserId; int32_t mode; };
 struct CopyIdTokenOptions { int32_t apiVersion; const char* accountId; };
 struct IdToken { int32_t apiVersion; const char* accountId; const char* jsonWebToken; };
+struct CopyUserAuthTokenOptions { int32_t apiVersion; };
+struct AuthToken {
+    int32_t apiVersion;
+    const char* accountId;
+    const char* accessToken;
+    const char* refreshToken;
+    double expiresIn;
+    double expiresAt;
+    const char* authType;
+    const char* idToken;
+    const char* refreshTokenExpiresAt;
+};
+struct CopyUserInfoOptions { int32_t apiVersion; const char* localUserId; const char* targetUserId; };
+struct UserInfo {
+    int32_t apiVersion;
+    const char* userId;
+    const char* country;
+    const char* displayName;
+    const char* preferredLanguage;
+    int32_t nicknameStatus;
+};
 
 IdToken g_idToken{kApiVersion, nullptr, "eyJhbGciOiJIUzI1NiJ9.singularityx.attested"};
+AuthToken g_authToken{kApiVersion, nullptr, "sx-access", "sx-refresh", 86400.0, 0.0, "epic", "sx-id", nullptr};
+UserInfo g_userInfo{kApiVersion, nullptr, "FR", nullptr, "en", 0};
 void* g_sessionMod = reinterpret_cast<void*>(static_cast<uintptr_t>(0x5158));
 
 void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id)); }
@@ -165,6 +189,27 @@ static uint32_t SxAuthCopyIdToken(void*, const CopyIdTokenOptions* options, IdTo
 }
 
 static void SxAuthIdTokenRelease(IdToken*) {}
+
+static uint32_t SxAuthCopyToken(void*, const CopyUserAuthTokenOptions*, const char* localUserId, AuthToken** out) {
+    if (!out) return kNotFound;
+    g_authToken.accountId = localUserId ? localUserId : EpicId();
+    *out = &g_authToken;
+    Log("Auth_CopyUserAuthToken -> synthetic");
+    return kOk;
+}
+
+static void SxAuthTokenRelease(AuthToken*) {}
+
+static uint32_t SxUserInfoCopy(void*, const CopyUserInfoOptions* options, UserInfo** out) {
+    if (!out) return kNotFound;
+    g_userInfo.userId = (options && options->targetUserId) ? options->targetUserId : EpicId();
+    *out = &g_userInfo;
+    return kOk;
+}
+
+static void SxUserInfoRelease(UserInfo*) {}
+
+static int32_t SxFriendCount(void*, const void*) { return 0; }
 
 static uint32_t SxAuthQueryIdToken(void*, const void*, void* clientData, void (*done)(const void*)) {
     Defer(done, clientData, static_cast<int32_t>(kOk));
@@ -249,6 +294,8 @@ void ResolveAll() {
     g_orig = ::LoadLibraryW(orig);
     if (!g_orig) { Log("!! original SDK missing at %ls - every thunk will fault", orig); return; }
 
+    g_userInfo.displayName = DisplayName();
+
     for (unsigned i = 0; i < kForwardCount; ++i) g_slots[i] = ::GetProcAddress(g_orig, kForwardNames[i]);
 
     struct Override { const char* name; FARPROC fn; };
@@ -266,6 +313,11 @@ void ResolveAll() {
         {"EOS_Auth_GetSelectedAccountId", reinterpret_cast<FARPROC>(&SxAuthSelectedAccount)},
         {"EOS_Auth_CopyIdToken", reinterpret_cast<FARPROC>(&SxAuthCopyIdToken)},
         {"EOS_Auth_IdToken_Release", reinterpret_cast<FARPROC>(&SxAuthIdTokenRelease)},
+        {"EOS_Auth_CopyUserAuthToken", reinterpret_cast<FARPROC>(&SxAuthCopyToken)},
+        {"EOS_Auth_Token_Release", reinterpret_cast<FARPROC>(&SxAuthTokenRelease)},
+        {"EOS_UserInfo_CopyUserInfo", reinterpret_cast<FARPROC>(&SxUserInfoCopy)},
+        {"EOS_UserInfo_Release", reinterpret_cast<FARPROC>(&SxUserInfoRelease)},
+        {"EOS_Friends_GetFriendCount", reinterpret_cast<FARPROC>(&SxFriendCount)},
         {"EOS_Auth_QueryIdToken", reinterpret_cast<FARPROC>(&SxAuthQueryIdToken)},
         {"EOS_Connect_Login", reinterpret_cast<FARPROC>(&SxConnectLogin)},
         {"EOS_Connect_GetLoggedInUsersCount", reinterpret_cast<FARPROC>(&SxConnectUserCount)},
@@ -292,13 +344,16 @@ void ResolveAll() {
     };
 
     for (const auto& entry : kOverrides) {
+        bool found = false;
         for (unsigned i = 0; i < kForwardCount; ++i) {
             if (std::strcmp(kForwardNames[i], entry.name) == 0) {
                 g_slots[i] = entry.fn;
                 ++g_overridden;
+                found = true;
                 break;
             }
         }
+        if (!found) Log("!! no slot for %s", entry.name);
     }
 }
 
