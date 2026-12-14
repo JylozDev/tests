@@ -5,8 +5,9 @@
 // This file owns g_slots, fills it from the real SDK (*_orig.dll), then
 // overwrites the slots it emulates. Nothing here is dllexported.
 //
-// Completions are QUEUED and drained on EOS_Platform_Tick: EOS never invokes a
-// completion inline, so a synchronous Success with no callback hangs the caller.
+// Completions are QUEUED and drained by a dedicated worker thread at 10ms, and
+// also opportunistically on EOS_Platform_Tick. EOS never invokes a completion
+// inline, so a synchronous Success with no callback hangs the caller.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -31,6 +32,10 @@ constexpr uint32_t kNotFound = 6;
 constexpr int32_t kApiVersion = 1;
 
 HMODULE g_orig = nullptr;
+HANDLE g_drainThread = nullptr;
+volatile bool g_stop = false;
+uint32_t g_ticks = 0;
+uint32_t g_drains = 0;
 SRWLOCK g_logLock = SRWLOCK_INIT;
 wchar_t g_logPath[MAX_PATH] = L"";
 uint32_t g_calls = 0;
@@ -57,28 +62,6 @@ struct Pending {
 std::mutex g_queueLock;
 std::vector<Pending> g_queue;
 
-void Defer(void (*fn)(const void*), void* clientData, int32_t result,
-           const std::function<void(uint8_t*)>& fill = nullptr) {
-    if (!fn) return;
-    Pending p;
-    p.fn = fn;
-    p.info.assign(256, 0);
-    std::memcpy(p.info.data(), &result, sizeof(result));
-    std::memcpy(p.info.data() + 8, &clientData, sizeof(clientData));
-    if (fill) fill(p.info.data());
-    std::lock_guard<std::mutex> lock(g_queueLock);
-    g_queue.push_back(std::move(p));
-}
-
-void Drain() {
-    std::vector<Pending> batch;
-    {
-        std::lock_guard<std::mutex> lock(g_queueLock);
-        batch.swap(g_queue);
-    }
-    for (auto& p : batch) p.fn(p.info.data());
-}
-
 void Log(const char* format, ...) {
     if (g_logPath[0] == L'\0') return;
     char line[512];
@@ -100,6 +83,44 @@ void Log(const char* format, ...) {
         ::CloseHandle(file);
     }
     ::ReleaseSRWLockExclusive(&g_logLock);
+}
+
+void Defer(void (*fn)(const void*), void* clientData, int32_t result,
+           const std::function<void(uint8_t*)>& fill = nullptr) {
+    if (!fn) { Log("!! Defer with null completion"); return; }
+    Pending p;
+    p.fn = fn;
+    p.info.assign(256, 0);
+    std::memcpy(p.info.data(), &result, sizeof(result));
+    std::memcpy(p.info.data() + 8, &clientData, sizeof(clientData));
+    if (fill) fill(p.info.data());
+    {
+        std::lock_guard<std::mutex> lock(g_queueLock);
+        g_queue.push_back(std::move(p));
+    }
+    Log("queued completion fn=%p", reinterpret_cast<void*>(fn));
+}
+
+void Drain() {
+    std::vector<Pending> batch;
+    {
+        std::lock_guard<std::mutex> lock(g_queueLock);
+        if (g_queue.empty()) return;
+        batch.swap(g_queue);
+    }
+    ++g_drains;
+    Log("draining %zu completion(s)", batch.size());
+    for (auto& p : batch) p.fn(p.info.data());
+}
+
+DWORD WINAPI DrainThread(void*) {
+    Log("drain thread up");
+    while (!g_stop) {
+        Drain();
+        ::Sleep(10);
+    }
+    Log("drain thread down");
+    return 0;
 }
 
 void InitLogPath() {
@@ -149,6 +170,7 @@ void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id
 // ===== emulated surface ======================================================
 
 static void SxPlatformTick(void* handle) {
+    if (++g_ticks % 300 == 1) Log("Platform_Tick #%u", g_ticks);
     Drain();
     auto fn = Fwd<void (*)(void*)>("EOS_Platform_Tick");
     if (fn) fn(handle);
@@ -159,6 +181,19 @@ static void* SxGetConnect(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platfor
 static void* SxGetLobby(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetLobbyInterface"); return f ? f(p) : nullptr; }
 static void* SxGetSessions(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetSessionsInterface"); return f ? f(p) : nullptr; }
 static void* SxGetP2P(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetP2PInterface"); return f ? f(p) : nullptr; }
+
+static void* SxPlatformCreate(const void* options) {
+    auto fn = Fwd<void* (*)(const void*)>("EOS_Platform_Create");
+    void* handle = fn ? fn(options) : nullptr;
+    Log("Platform_Create -> %p", handle);
+    return handle;
+}
+
+static void SxPlatformRelease(void* handle) {
+    Log("Platform_Release");
+    auto fn = Fwd<void (*)(void*)>("EOS_Platform_Release");
+    if (fn) fn(handle);
+}
 
 static void* SxAuthLogin(void* handle, const void* options, void* clientData, void (*done)(const void*)) {
     const char* id = nullptr;
@@ -172,10 +207,11 @@ static void SxAuthLogout(void*, const void*, void* clientData, void (*done)(cons
     Defer(done, clientData, static_cast<int32_t>(kOk));
 }
 
-static int32_t SxAuthAccountCount(void*) { return 1; }
-static const char* SxAuthAccountByIndex(void*, int32_t index) { return index == 0 ? EpicId() : nullptr; }
+static int32_t SxAuthAccountCount(void*) { Log("Auth_GetLoggedInAccountsCount -> 1"); return 1; }
+static const char* SxAuthAccountByIndex(void*, int32_t index) { Log("Auth_GetLoggedInAccountByIndex -> %d", index); return index == 0 ? EpicId() : nullptr; }
 
 static uint32_t SxAuthSelectedAccount(void*, const char* localUserId, const char** outSelected) {
+    Log("Auth_GetSelectedAccountId");
     if (outSelected) *outSelected = localUserId ? localUserId : EpicId();
     return kOk;
 }
@@ -204,12 +240,13 @@ static uint32_t SxUserInfoCopy(void*, const CopyUserInfoOptions* options, UserIn
     if (!out) return kNotFound;
     g_userInfo.userId = (options && options->targetUserId) ? options->targetUserId : EpicId();
     *out = &g_userInfo;
+    Log("UserInfo_CopyUserInfo -> Player");
     return kOk;
 }
 
 static void SxUserInfoRelease(UserInfo*) {}
 
-static int32_t SxFriendCount(void*, const void*) { return 0; }
+static int32_t SxFriendCount(void*, const void*) { Log("Friends_GetFriendCount -> 0"); return 0; }
 
 static uint32_t SxAuthQueryIdToken(void*, const void*, void* clientData, void (*done)(const void*)) {
     Defer(done, clientData, static_cast<int32_t>(kOk));
@@ -222,11 +259,42 @@ static void* SxConnectLogin(void* handle, const void*, void* clientData, void (*
     return handle;
 }
 
-static int32_t SxConnectUserCount(void*) { return 1; }
-static const char* SxConnectUserByIndex(void*, int32_t index) { return index == 0 ? Puid() : nullptr; }
+static int32_t SxConnectUserCount(void*) { Log("Connect_GetLoggedInUsersCount -> 1"); return 1; }
+static const char* SxConnectUserByIndex(void*, int32_t index) { Log("Connect_GetLoggedInUserByIndex -> %d", index); return index == 0 ? Puid() : nullptr; }
 
 static uint32_t SxConnectMapping(void*, const char*, const char** out) {
+    Log("Connect_GetProductUserIdMapping -> PUID");
     if (out) *out = Puid();
+    return kOk;
+}
+
+static uint32_t SxConnectQueryMappings(void*, const void*, void* clientData, void (*done)(const void*)) {
+    Log("Connect_QueryProductUserIdMappings -> Success");
+    Defer(done, clientData, static_cast<int32_t>(kOk));
+    return kOk;
+}
+
+static uint32_t SxConnectQueryExternal(void*, const void*, void* clientData, void (*done)(const void*)) {
+    Log("Connect_QueryExternalAccountMappings -> Success");
+    Defer(done, clientData, static_cast<int32_t>(kOk));
+    return kOk;
+}
+
+static uint32_t SxConnectCreateDeviceId(void*, const void*, void* clientData, void (*done)(const void*)) {
+    Log("Connect_CreateDeviceId -> Success");
+    Defer(done, clientData, static_cast<int32_t>(kOk));
+    return kOk;
+}
+
+static uint32_t SxConnectCreateUser(void*, const void*, void* clientData, void (*done)(const void*)) {
+    Log("Connect_CreateUser -> Success");
+    Defer(done, clientData, static_cast<int32_t>(kOk), [](uint8_t* b) { FillId(b, Puid()); });
+    return kOk;
+}
+
+static uint32_t SxConnectLinkAccount(void*, const void*, void* clientData, void (*done)(const void*)) {
+    Log("Connect_LinkAccount -> Success");
+    Defer(done, clientData, static_cast<int32_t>(kOk));
     return kOk;
 }
 
@@ -306,6 +374,8 @@ void ResolveAll() {
         {"EOS_Platform_GetLobbyInterface", reinterpret_cast<FARPROC>(&SxGetLobby)},
         {"EOS_Platform_GetSessionsInterface", reinterpret_cast<FARPROC>(&SxGetSessions)},
         {"EOS_Platform_GetP2PInterface", reinterpret_cast<FARPROC>(&SxGetP2P)},
+        {"EOS_Platform_Create", reinterpret_cast<FARPROC>(&SxPlatformCreate)},
+        {"EOS_Platform_Release", reinterpret_cast<FARPROC>(&SxPlatformRelease)},
         {"EOS_Auth_Login", reinterpret_cast<FARPROC>(&SxAuthLogin)},
         {"EOS_Auth_Logout", reinterpret_cast<FARPROC>(&SxAuthLogout)},
         {"EOS_Auth_GetLoggedInAccountsCount", reinterpret_cast<FARPROC>(&SxAuthAccountCount)},
@@ -323,6 +393,11 @@ void ResolveAll() {
         {"EOS_Connect_GetLoggedInUsersCount", reinterpret_cast<FARPROC>(&SxConnectUserCount)},
         {"EOS_Connect_GetLoggedInUserByIndex", reinterpret_cast<FARPROC>(&SxConnectUserByIndex)},
         {"EOS_Connect_GetProductUserIdMapping", reinterpret_cast<FARPROC>(&SxConnectMapping)},
+        {"EOS_Connect_QueryProductUserIdMappings", reinterpret_cast<FARPROC>(&SxConnectQueryMappings)},
+        {"EOS_Connect_QueryExternalAccountMappings", reinterpret_cast<FARPROC>(&SxConnectQueryExternal)},
+        {"EOS_Connect_CreateDeviceId", reinterpret_cast<FARPROC>(&SxConnectCreateDeviceId)},
+        {"EOS_Connect_CreateUser", reinterpret_cast<FARPROC>(&SxConnectCreateUser)},
+        {"EOS_Connect_LinkAccount", reinterpret_cast<FARPROC>(&SxConnectLinkAccount)},
         {"EOS_Lobby_CreateLobby", reinterpret_cast<FARPROC>(&SxLobbyCreate)},
         {"EOS_Lobby_JoinLobby", reinterpret_cast<FARPROC>(&SxLobbyJoin)},
         {"EOS_Lobby_LeaveLobby", reinterpret_cast<FARPROC>(&SxLobbyLeave)},
@@ -443,6 +518,13 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         ResolveAll();
         Log("--- proxy attached (pid %lu, %u slots, %u overridden, orig=%p) ---",
             ::GetCurrentProcessId(), kForwardCount, g_overridden, g_orig);
+        g_drainThread = ::CreateThread(nullptr, 0, DrainThread, nullptr, 0, nullptr);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        g_stop = true;
+        if (g_drainThread) {
+            ::WaitForSingleObject(g_drainThread, 1000);
+            ::CloseHandle(g_drainThread);
+        }
     }
     return TRUE;
 }
