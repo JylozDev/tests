@@ -1,12 +1,12 @@
 ﻿**********************
 Début de la transcription Windows PowerShell
-Heure de début : 20261215001318
+Heure de début : 20261215001648
 Nom d'utilisateur : SIL3113\Administrator
 Utilisateur runAs :  SIL3113\Administrator
 Nom de la configuration : 
 Ordinateur : SIL3113 (Microsoft Windows NT 10.0.17763.0)
 Application hôte : C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
-ID de processus : 18732
+ID de processus : 11536
 PSVersion: 5.1.17763.9245
 PSEdition: Desktop
 PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.17763.9245
@@ -16,45 +16,20 @@ WSManStackVersion: 3.0
 PSRemotingProtocolVersion: 2.3
 SerializationVersion: 1.1.0.1
 **********************
-  proxy_thunks.obj : error LNK2005: EOS_Auth_CopyIdToken already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_GetLoggedInAccountByIndex already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_GetLoggedInAccountsCount already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_GetSelectedAccountId already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_IdToken_Release already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_Login already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_Logout already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Auth_QueryIdToken already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Connect_GetLoggedInUserByIndex already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Connect_GetLoggedInUsersCount already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Connect_GetProductUserIdMapping already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Connect_Login already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_CopyLobbyDetailsHandle already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_CreateLobby already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_DestroyLobby already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_GetInviteCount already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_JoinLobby already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_LeaveLobby already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Lobby_UpdateLobby already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_P2P_AcceptConnection already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_P2P_CloseConnection already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_P2P_GetNextReceivedPacketSize already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_P2P_ReceivePacket already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_P2P_SendPacket already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_GetAuthInterface already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_GetConnectInterface already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_GetLobbyInterface already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_GetP2PInterface already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_GetSessionsInterface already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Platform_Tick already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_CreateSessionModification already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_DestroySession already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_EndSession already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_GetInviteCount already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_StartSession already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2005: EOS_Sessions_UpdateSession already defined in eos_proxy_proxy.obj
-  proxy_thunks.obj : error LNK2001: unresolved external symbol g_slots
-  C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.dll : fatal error LNK1120: 1 unresolved externals
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_AddExternalIntegrityCatalog
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_BeginSession
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_EndSession
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_GetModuleBuildId
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_GetProtectMessageOutputLength
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_PollStatus
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ProtectMessage
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ReceiveMessageFromPeer
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_ReceiveMessageFromServer
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_RegisterPeer
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_UnprotectMessage
+  exports.def : error LNK2001: unresolved external symbol EOS_AntiCheatClient_UnregisterPeer
+  C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.lib : fatal error LNK1120: 12 unresolved externals
 **********************
 Fin de la transcription Windows PowerShell
-Heure de fin : 20261215001335
+Heure de fin : 20261215001703
 **********************
