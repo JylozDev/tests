@@ -1,0 +1,7 @@
+Build failed: link:sx-core
+Au caractäre C:\Users\Administrator\Desktop\test\build.ps1:124 : 34
++ ... ilures.Count -gt 0) { throw "Build failed: $($failures -join ', ')" }
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Build failed: link:sx-core:String) [], RuntimeException
+    + FullyQualifiedErrorId : Build failed: link:sx-core
+ 

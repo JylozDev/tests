@@ -1,0 +1,92 @@
+sx-cli selftest - protocol/control spine
+[sha256]
+  PASS  empty digest
+  PASS  abc digest
+  PASS  chunked equals single shot
+[wire]
+  PASS  varint/string/bool roundtrip
+  PASS  64-bit varint
+  PASS  truncation detected
+[frames]
+  PASS  frame encodes
+  PASS  frame decodes
+  PASS  probe payload survives
+  PASS  seq/replyTo survive
+  PASS  truncated frame rejected
+  PASS  empty frame rejected
+[pipe]
+  PASS  server start
+  PASS  client connect
+  PASS  hello handshake
+  PASS  ping/pong correlates
+  PASS  error reply carries the code
+  PASS  server stops
+  PASS  late connect refused
+[journal]
+  PASS  journal opens
+  PASS  append returns sequence
+  PASS  complete marks done
+  PASS  undone excludes completed
+  PASS  undone is newest first
+  PASS  target survives
+  PASS  all entries load
+  PASS  mark restored
+  PASS  compact runs
+  PASS  compact keeps unfinished work
+  PASS  sequence survives reopen
+[discovery]
+  PASS  vdf parse
+  PASS  vdf missing key
+  PASS  fixture resolves
+  PASS  shipping exe found
+  PASS  eac dir found
+  PASS  fingerprint is x64
+  PASS  pack key shape
+  PASS  fingerprint is stable
+  PASS  ambiguity detected
+  PASS  ambiguity names candidates
+  PASS  missing eac dir detected
+[unity profile]
+  PASS  unity fixture resolves
+  PASS  profile detected as unity
+  PASS  player exe from settings
+  PASS  product id captured
+  PASS  eos sdk located under Plugins
+  PASS  settings without exe rejected
+  PASS  bootstrap as executable rejected
+  FAIL  missing certificate store rejected
+  PASS  json string parser
+  PASS  json parser reports missing keys
+[handle]
+  PASS  open self
+  PASS  exactly one handle added
+  PASS  main module via snapshot
+  PASS  module has name
+  PASS  region query
+  PASS  batch read flags per item
+  PASS  close releases the handle
+[settings]
+  PASS  fresh store loads
+  PASS  store saves
+  PASS  store reloads
+  PASS  value persists
+  PASS  missing key reports
+  PASS  remove works
+  PASS  section header is not a key
+[buildhash]
+  PASS  fingerprint reads header
+  PASS  header hash is 16 hex
+  PASS  timestamp captured
+  PASS  size captured
+  PASS  pack key valid
+  PASS  pack key rejects junk
+  PASS  non-PE rejected
+  PASS  missing file rejected
+[probe bus]
+  PASS  scope publishes
+  PASS  unsubscribe stops delivery
+  PASS  backlog is bounded
+  PASS  scope carries source
+  PASS  ring keeps newest
+
+78 checks, 1 failed

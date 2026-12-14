@@ -1,0 +1,2 @@
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-cli.exe
+OK: 1 target(s) -> C:\Users\Administrator\Desktop\test\build\bin\Debug

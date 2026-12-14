@@ -1,0 +1,2 @@
+﻿game parent = sx-core.exe (17156)
+cmdline = "c:/program files (x86)/steam\steamapps\common\Rob Run\ROB RUN.exe"

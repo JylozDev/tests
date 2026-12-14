@@ -1,0 +1,101 @@
+﻿{
+    "title": "ROB RUN",
+    "executable": "ROB RUN.exe",
+    "productid": "7bac88ee604f45689f68596156b03a67",
+    "sandboxid": "6e439349f57d46d583e3ef43827245de",
+    "deploymentid": "ad3b9ef1c6fb44d1b5339d9dbb2033e9",
+    "requested_splash": "EasyAntiCheat/SplashScreen.png",
+    "wait_for_game_process_exit": "true",
+    "hide_bootstrapper": "false",
+    "hide_gui": "false"
+}
+--- boot.config ---
+gfx-enable-gfx-jobs=1
+gfx-threading-mode=6
+wait-for-native-debugger=0
+hdr-display-enabled=0
+gc-max-time-slice=3
+build-guid=81b1c3e9f6e2490d8da63e2429768351
+--- fix_eac.bat ---
+@echo off
+setlocal enabledelayedexpansion
+cd /d "%~dp0"
+
+title EasyAntiCheat Recovery Tool
+
+echo ========================================
+echo EasyAntiCheat Recovery Tool
+echo ========================================
+echo Current directory: %CD%
+echo.
+
+for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-Content -Raw 'EasyAntiCheat\Settings.json' | ConvertFrom-Json).productid"`) do set "PRODUCT_ID=%%i"
+if not defined PRODUCT_ID (
+    echo Failed to read ProductID from EasyAntiCheat\Settings.json
+    pause
+    exit /b 1
+)
+echo ProductID: !PRODUCT_ID!
+echo.
+
+echo [Step 1/2] Installing EasyAntiCheat...
+echo.
+
+EasyAntiCheat\EasyAntiCheat_EOS_Setup.exe install !PRODUCT_ID!
+if %errorlevel% equ 0 (
+    echo Installation completed successfully
+) else (
+    echo Installation completed with code: %errorlevel%
+)
+
+timeout /t 5 /nobreak
+echo.
+
+echo [Step 2/2] Running repair...
+echo.
+
+"%ProgramFiles(x86)%\EasyAntiCheat_EOS\EasyAntiCheat_EOS.exe" repair
+if %errorlevel% equ 0 (
+    echo Repair completed successfully
+) else (
+    echo Repair completed with code: %errorlevel%
+)
+echo.
+
+echo ========================================
+echo Process finished
+echo ========================================
+echo.
+
+pause
+--- install_script.vdf ---
+"InstallScript"
+{
+	"Run Process"
+	{
+		"Install EasyAntiCheat"
+		{
+			"Process 1"		"%INSTALLDIR%\\EasyAntiCheat\\EasyAntiCheat_EOS_Setup.exe"
+			"Command 1"		"install 7bac88ee604f45689f68596156b03a67"
+			"NoCleanUp"		"null"
+		}
+	}
+	"Run Process On Uninstall"
+	{
+		"Uninstall EasyAntiCheat"
+		{
+			"Process 1"		"%INSTALLDIR%\\EasyAntiCheat\\EasyAntiCheat_EOS_Setup.exe"
+			"Command 1"		"uninstall 7bac88ee604f45689f68596156b03a67"
+			"NoCleanUp"		"null"
+		}
+	}
+	"Firewall"
+	{
+		"Rob Run"		"%INSTALLDIR%\\ROB RUN.exe"
+		"Rob Run Anticheat"		"%INSTALLDIR%\\start_protected_game.exe"
+	}
+}
+"kvsignatures"
+{
+	"InstallScript"		"8a589896aa5dd2e79b47f7dc59a08bbbd8e4e4cc0f2b38faaea08173875008c81c71f912370decf695fec18d4229630f6d6229c04f202add61770602e97e2f22fea44399a38cbe1448023739cfb6d409db7d6ecfe9fa166e56ddca96b3c2e7b6b887b9ed6aef20d0d60e36fccf67b37f6a46b7dd2f97466e6b775696cd36680f"
+}

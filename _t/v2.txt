@@ -1,0 +1,2 @@
+﻿v2.def : error LNK2001: unresolved external symbol A
+v2.lib : fatal error LNK1120: 1 unresolved externals

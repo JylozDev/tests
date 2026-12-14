@@ -1,0 +1,2 @@
+  proxy_thunks.obj : error LNK2019: unresolved external symbol g_slots referenced in function EOS_Achievements_AddNotifyAchievementsUnlocked
+  C:\Users\Administrator\Desktop\test\build\bin\Debug\EOSSDK-Win64-Shipping.dll : fatal error LNK1120: 1 unresolved externals

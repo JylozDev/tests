@@ -1,0 +1,16 @@
+﻿2026-12-14T21:56:53.480Z [INFO] ipc: listening on \\.\pipe\singularityx.v1.e2e-d2ad48b9
+2026-12-14T21:57:44.163Z [INFO] core: journal at C:\Users\Administrator\AppData\Local\SingularityX\state\state.journal
+2026-12-14T21:57:44.163Z [INFO] ipc: listening on \\.\pipe\singularityx.v1.e2e-24254fb6
+2026-12-14T21:57:44.412Z [INFO] core: shutdown requested: operator
+2026-12-14T21:57:44.472Z [INFO] core: stopped
+2026-12-14T21:58:34.933Z [INFO] core: journal at C:\Users\Administrator\AppData\Local\SingularityX\state\state.journal
+2026-12-14T21:58:34.933Z [INFO] ipc: listening on \\.\pipe\singularityx.v1.e2e-76bcc202
+2026-12-14T21:58:35.187Z [INFO] core: shutdown requested: operator
+2026-12-14T21:58:35.243Z [INFO] core: stopped
+2026-12-14T21:59:52.383Z [INFO] core: journal at C:\Users\Administrator\AppData\Local\SingularityX\state\state.journal
+2026-12-14T21:59:52.383Z [INFO] ipc: listening on \\.\pipe\singularityx.v1.e2e-bca63aba
+2026-12-14T21:59:52.618Z [INFO] core: shutdown requested: operator
+2026-12-14T21:59:52.693Z [INFO] core: stopped
+2026-12-14T22:06:26.354Z [INFO] core: journal at C:\Users\Administrator\AppData\Local\SingularityX\state\state.journal
+2026-12-14T22:06:26.354Z [INFO] ipc: listening on \\.\pipe\singularityx.v1.real
+svc: EasyAntiCheat_EOS Stopped

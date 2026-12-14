@@ -1,0 +1,25 @@
+{
+  "$schema": "singularityx/signatures/v1",
+  "note": "Scan anchors used when a pack key is unknown. Patterns are IDA-style with ?? wildcards over the first bytes of the target function.",
+  "signatures": [
+    {
+      "name": "ProcessEvent",
+      "resolver": "rva-follow",
+      "pattern": "40 55 56 57 41 54 41 55 41 56 41 57 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??",
+      "followRvaAt": 21,
+      "note": "UE UFunction dispatch prologue; resolves the vtable slot anchor."
+    },
+    {
+      "name": "GWorld",
+      "resolver": "deref",
+      "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74",
+      "note": "World accessor used by tick paths."
+    },
+    {
+      "name": "GNames",
+      "resolver": "deref",
+      "pattern": "48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 05",
+      "note": "FName pool root."
+    }
+  ]
+}

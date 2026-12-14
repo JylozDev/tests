@@ -1,0 +1,10 @@
+﻿  LINK : fatal error LNK1168: cannot open C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-core.exe for writing
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-shim.exe
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-cli.exe
+Build failed: link:sx-core
+Au caractŠre C:\Users\Administrator\Desktop\test\build.ps1:124 : 34
++ ... ilures.Count -gt 0) { throw "Build failed: $($failures -join ', ')" }
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Build failed: link:sx-core:String) [], RuntimeException
+    + FullyQualifiedErrorId : Build failed: link:sx-core
+ 

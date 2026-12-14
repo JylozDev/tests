@@ -1,0 +1,24 @@
+﻿**********************
+Début de la transcription Windows PowerShell
+Heure de début : 20261214233009
+Nom d'utilisateur : SIL3113\Administrator
+Utilisateur runAs :  SIL3113\Administrator
+Nom de la configuration : 
+Ordinateur : SIL3113 (Microsoft Windows NT 10.0.17763.0)
+Application hôte : C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Config Debug -Target eos-proxy
+ID de processus : 12904
+PSVersion: 5.1.17763.9245
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.17763.9245
+BuildVersion: 10.0.17763.9245
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+  proxy_thunks.obj : error LNK2019: unresolved external symbol g_slots referenced in function EOS_Achievements_AddNotifyAchievementsUnlocked
+  C:\Users\Administrator\Desktop\test\build\bin\Debug\EOSSDK-Win64-Shipping.dll : fatal error LNK1120: 1 unresolved externals
+**********************
+Fin de la transcription Windows PowerShell
+Heure de fin : 20261214233025
+**********************

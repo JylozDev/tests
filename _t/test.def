@@ -1,0 +1,6 @@
+LIBRARY testdll
+EXPORTS
+  forward_plain=EOSSDK_orig.A
+  forward_hyphen=EOSSDK-Win64-Shipping_orig.B
+  forward_ordinal=EOSSDK_orig.C @3
+  forward_hyphen_ordinal=EOSSDK-Win64-Shipping_orig.D @4

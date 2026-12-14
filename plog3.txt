@@ -1,0 +1,5 @@
+﻿Epic.OnlineServices.Bindings:EOS_Platform_Tick(IntPtr)
+[Info] There is an error due to EosAntiCheatInitializationError.
+Result = EosAntiCheatInitializationError { Code = AntiCheatInitializationFailed }
+Epic.OnlineServices.Bindings:EOS_Platform_Tick(IntPtr)
+[Info] Game.Quit

@@ -1,0 +1,4 @@
+﻿test5.def : error LNK2001: unresolved external symbol A
+test5.lib : fatal error LNK1120: 1 unresolved externals
+exit=1120
+43

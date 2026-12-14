@@ -1,0 +1,10 @@
+﻿  PASS  live install resolves
+  PASS  launch request accepted
+  PASS  launch reported a pid
+  PASS  game process alive
+  PASS  Steam init passed
+  PASS  EOS authorized
+  INFO  EAC client init failed (expected until phase 3)
+  FAIL  host still tracks the pid
+
+1 step(s) failed

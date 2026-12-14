@@ -1,0 +1,32 @@
+﻿      F32000 .text
+        3000 _RDATA
+712
+685
+27   1A 00691620 EOS_AntiCheatClient_AddExternalIntegrityCatalog
+28   1B 00691150 EOS_AntiCheatClient_AddNotifyClientIntegrityViolated
+29   1C 00690EE0 EOS_AntiCheatClient_AddNotifyMessageToPeer
+30   1D 00690E10 EOS_AntiCheatClient_AddNotifyMessageToServer
+31   1E 00690FB0 EOS_AntiCheatClient_AddNotifyPeerActionRequired
+32   1F 00691080 EOS_AntiCheatClient_AddNotifyPeerAuthStatusChanged
+33   20 00691220 EOS_AntiCheatClient_BeginSession
+34   21 00691290 EOS_AntiCheatClient_EndSession
+35   22 00691450 EOS_AntiCheatClient_GetModuleBuildId
+36   23 00691540 EOS_AntiCheatClient_GetPersistentSetting
+37   24 00691700 EOS_AntiCheatClient_GetProtectMessageOutputLength
+38   25 00691370 EOS_AntiCheatClient_GetSystemConfig
+39   26 006914C0 EOS_AntiCheatClient_GetSystemRequirementStatus
+40   27 00691300 EOS_AntiCheatClient_PollStatus
+41   28 00691770 EOS_AntiCheatClient_ProtectMessage
+42   29 00691950 EOS_AntiCheatClient_ReceiveMessageFromPeer
+43   2A 00691690 EOS_AntiCheatClient_ReceiveMessageFromServer
+44   2B 00691870 EOS_AntiCheatClient_RegisterPeer
+45   2C 006911C0 EOS_AntiCheatClient_RemoveNotifyClientIntegrityViolated
+46   2D 00690F50 EOS_AntiCheatClient_RemoveNotifyMessageToPeer
+47   2E 00690E80 EOS_AntiCheatClient_RemoveNotifyMessageToServer
+48   2F 00691020 EOS_AntiCheatClient_RemoveNotifyPeerActionRequired
+49   30 006910F0 EOS_AntiCheatClient_RemoveNotifyPeerAuthStatusChanged
+50   31 006913E0 EOS_AntiCheatClient_Reserved02
+51   32 006915B0 EOS_AntiCheatClient_SetPersistentSetting
+52   33 006917F0 EOS_AntiCheatClient_UnprotectMessage
+53   34 006918E0 EOS_AntiCheatClient_UnregisterPeer
+415  19E 0069B070 EOS_Platform_GetAntiCheatClientInterface

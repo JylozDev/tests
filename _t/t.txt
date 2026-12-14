@@ -1,0 +1,6 @@
+﻿test.def : error LNK2001: unresolved external symbol B
+test.def : error LNK2001: unresolved external symbol D
+test.def : error LNK2001: unresolved external symbol C
+test.def : error LNK2001: unresolved external symbol A
+test.lib : fatal error LNK1120: 4 unresolved externals
+exit=1120

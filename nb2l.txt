@@ -1,0 +1,4 @@
+﻿  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-core.exe
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-shim.exe
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-cli.exe
+OK: 3 target(s) -> C:\Users\Administrator\Desktop\test\build\bin\Debug

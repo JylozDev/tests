@@ -1,0 +1,7 @@
+Build failed: link:eos-proxy
+Au caractäre C:\Users\Administrator\Desktop\test\build.ps1:139 : 34
++ ... ilures.Count -gt 0) { throw "Build failed: $($failures -join ', ')" }
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Build failed: link:eos-proxy:String) [], RuntimeException
+    + FullyQualifiedErrorId : Build failed: link:eos-proxy
+ 

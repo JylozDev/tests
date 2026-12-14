@@ -1,0 +1,3 @@
+  LINK : fatal error LNK1168: cannot open C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-core.exe for writing
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-shim.exe
+  built C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-cli.exe

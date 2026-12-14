@@ -1,0 +1,4 @@
+﻿Singularity-X build (Debug)
+utc: 2026-12-14T22:12:11.4658301Z
+outputs:
+  C:\Users\Administrator\Desktop\test\build\bin\Debug\sx-core.exe

@@ -1,0 +1,23 @@
+{
+  "$schema": "singularityx/offsets/v1",
+  "note": "Placeholder pack. Real keys are filled in phase 2/6 from live scans; every entry is RVA-based and validated against the build fingerprint before use.",
+  "appid": 4262460,
+  "packKey": "unbound",
+  "builds": {
+    "unbound": {
+      "headerHash": "",
+      "fileSize": 0,
+      "timestamp": 0,
+      "offsets": {
+        "GWorld": 0,
+        "GNames": 0,
+        "GObjects": 0,
+        "ProcessEvent": 0,
+        "LocalPlayer": 0,
+        "PlayerController": 0,
+        "ActorRootComponent": 0,
+        "RelativeLocation": 0
+      }
+    }
+  }
+}

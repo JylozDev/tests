@@ -1,0 +1,1 @@
+READY \\.\pipe\singularityx.v1.real3 bf07dca8-253d-4eb8-8cb0-31ca1f4b646d

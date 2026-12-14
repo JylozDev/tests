@@ -1,0 +1,63 @@
+syntax = "proto3";
+// Reference schema. Wire-compatible with core/src/wire.cpp + messages.cpp;
+// protoc is *not* required to build (see DECISIONS.md D-02).
+package sx;
+
+message Frame {
+  uint32 type = 1;          // FrameType
+  uint64 seq  = 2;
+  uint64 reply_to = 3;
+  bytes  payload = 4;       // one of the typed messages below
+  uint32 error_code = 5;    // sx.Code on failure frames
+  string error_text = 6;
+}
+
+message Hello      { string client = 1; string client_version = 2; uint32 protocol = 3; }
+message HelloAck   { string server_version = 1; string session_id = 2; string pipe_name = 3; }
+message Ping       { uint64 nonce = 1; }
+message Pong       { uint64 nonce = 1; }
+
+message ResolveRequest { uint32 app_id = 1; string steam_root_override = 2; }
+message ResolveResult {
+  string game_dir = 1;
+  string shipping_exe = 2;
+  string eac_dir = 3;
+  string build_hash = 4;
+  string pack_key = 5;
+  bool   pack_found = 6;
+  string manifest_path = 7;
+  string installdir = 8;
+  repeated string shape_notes = 9;
+  string profile = 10;        // "unreal" | "unity"
+  string eac_product_id = 11;
+  string eos_sdk = 12;
+}
+
+message LaunchRequest { uint32 app_id = 1; string extra_args = 2; bool surrogate_wait = 3; }
+message LaunchResult  { uint32 pid = 1; string started_utc = 2; string exe_path = 3; }
+
+message Probe {
+  uint32 kind = 1;
+  uint32 level = 2;
+  string source = 3;
+  string symbol = 4;
+  string detail = 5;
+  string returned = 6;
+  bool   ok = 7;
+  uint64 monotonic_us = 8;
+}
+
+message LogEvent { uint32 level = 1; string tag = 2; string message = 3; }
+message StatusRequest { string reserved = 1; }
+message StatusSnapshot {
+  bool   armed = 1;
+  bool   emulation_ok = 2;
+  string emulation_state = 3;
+  uint64 uptime_seconds = 4;
+  uint64 probe_count = 5;
+  uint32 game_pid = 6;
+  string build_hash = 7;
+  uint32 handle_count = 8;
+  bool   build_known = 9;
+}
+message Shutdown { string reason = 1; }

@@ -1,0 +1,8 @@
+﻿  PASS  live install resolves
+  PASS  launch request accepted
+  FAIL  game process alive
+  FAIL  Steam init passed
+  FAIL  EOS authorized
+  FAIL  host still tracks the pid
+
+4 step(s) failed

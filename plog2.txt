@@ -1,0 +1,10 @@
+﻿Epic.OnlineServices.Bindings:EOS_Platform_Tick(IntPtr)
+[Info] There is an error due to EosAntiCheatInitializationError.
+Result = EosAntiCheatInitializationError { Code = AntiCheatInitializationFailed }
+Utils.CustomLoggers.Logger:LogError(String, LogEnrichment)
+Game.Start.GameErrorHandler:LogError(StartGameError)
+Game.Start.GameErrorHandler:ShowError(StartGameError)
+Game.Game:FailStart(StartGameError)
+Epic.OnlineServices.Authorization.EosSteamAuthorizer:CopyIdToken(ConnectInterface, ProductUserId, Awaiter`1)
+Epic.OnlineServices.Bindings:EOS_Platform_Tick(IntPtr)
+alive 9936

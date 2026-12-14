@@ -1,0 +1,17 @@
+﻿powershell 1176 cpu=0.5
+powershell 3384 cpu=1.2
+powershell 5496 cpu=0.4
+powershell 6204 cpu=0.5
+powershell 6240 cpu=0.3
+powershell 7196 cpu=0.5
+powershell 10376 cpu=0.3
+powershell 13488 cpu=0.6
+powershell 16608 cpu=0.5
+powershell 16664 cpu=0.6
+powershell 17088 cpu=0.5
+powershell 17196 cpu=0.2
+powershell 17964 cpu=7.4
+powershell 18028 cpu=0.2
+powershell 18168 cpu=0.3
+ROB RUN 16676 cpu=353.7
+sx-core 9092 cpu=0

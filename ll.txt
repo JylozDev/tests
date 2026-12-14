@@ -1,0 +1,5 @@
+﻿Kefir
+Microsoft
+Unity
+C:\Users\Administrator\AppData\LocalLow\Kefir\ROB RUN\Player-prev.log 12/14/2026 20:25:03
+C:\Users\Administrator\AppData\LocalLow\Kefir\ROB RUN\Player.log 12/14/2026 23:08:14

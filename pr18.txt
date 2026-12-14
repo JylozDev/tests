@@ -1,0 +1,21 @@
+﻿  PASS  live install resolves
+  PASS  launch request accepted
+  PASS  launch reported a pid
+  PASS  game process alive
+powershell : L’erreur interne Win32 «Il n’y a pas de processus à l’autre extrémité du canal
+Au caractère Ligne:1 : 98
++ ... rt-Sleep 3; powershell -NoProfile -ExecutionPolicy Bypass -File tools ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (L’erreur intern...rémité du canal:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+» 0xE9 s’est produite lors de la définition du titre de la fenêtre de la 
+console. Contactez les services de support technique Microsoft.
+Au caractère C:\Users\Administrator\Desktop\test\tools\probe-real.ps1:68 : 13
++             & "$env:SystemRoot\System32\cmd.exe" /c "copy /y `"$log`" ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ResourceUnavailable: (:) [], HostException
+    + FullyQualifiedErrorId : SetConsoleWindowTitle
+ 
+
+real probe green

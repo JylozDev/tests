@@ -1,0 +1,2 @@
+﻿e17deb0 chore: ignore build logs and scratch files
+7363246 Phase 1: control spine (shim, host, IPC, discovery, journal, selftest)
