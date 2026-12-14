@@ -5,9 +5,9 @@
 // This file owns g_slots, fills it from the real SDK (*_orig.dll), then
 // overwrites the slots it emulates. Nothing here is dllexported.
 //
-// Completions are QUEUED and drained by a dedicated worker thread at 10ms, and
-// also opportunistically on EOS_Platform_Tick. EOS never invokes a completion
-// inline, so a synchronous Success with no callback hangs the caller.
+// Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
+// on the game's own tick thread. A worker thread takes over only when Tick has
+// gone quiet, since some bindings swallow off-thread completions.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -35,6 +35,7 @@ HMODULE g_orig = nullptr;
 HANDLE g_drainThread = nullptr;
 volatile bool g_stop = false;
 uint32_t g_ticks = 0;
+uint64_t g_lastTickMs = 0;
 uint32_t g_drains = 0;
 SRWLOCK g_logLock = SRWLOCK_INIT;
 wchar_t g_logPath[MAX_PATH] = L"";
@@ -110,13 +111,18 @@ void Drain() {
     }
     ++g_drains;
     Log("draining %zu completion(s)", batch.size());
-    for (auto& p : batch) p.fn(p.info.data());
+    for (auto& p : batch) {
+        p.fn(p.info.data());
+        Log("completion returned");
+    }
 }
 
 DWORD WINAPI DrainThread(void*) {
     Log("drain thread up");
     while (!g_stop) {
-        Drain();
+        // Only take over once Tick has gone quiet, so completions normally land
+        // on the game's own tick thread.
+        if (::GetTickCount64() - g_lastTickMs > 200) Drain();
         ::Sleep(10);
     }
     Log("drain thread down");
@@ -159,10 +165,12 @@ struct UserInfo {
     const char* preferredLanguage;
     int32_t nicknameStatus;
 };
+struct ConnectIdToken { int32_t apiVersion; const char* productUserId; const char* jsonWebToken; };
 
 IdToken g_idToken{kApiVersion, nullptr, "eyJhbGciOiJIUzI1NiJ9.singularityx.attested"};
 AuthToken g_authToken{kApiVersion, nullptr, "sx-access", "sx-refresh", 86400.0, 0.0, "epic", "sx-id", nullptr};
 UserInfo g_userInfo{kApiVersion, nullptr, "FR", nullptr, "en", 0};
+ConnectIdToken g_connectToken{kApiVersion, nullptr, "eyJhbGciOiJIUzI1NiJ9.singularityx.connect"};
 void* g_sessionMod = reinterpret_cast<void*>(static_cast<uintptr_t>(0x5158));
 
 void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id)); }
@@ -170,6 +178,7 @@ void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id
 // ===== emulated surface ======================================================
 
 static void SxPlatformTick(void* handle) {
+    g_lastTickMs = ::GetTickCount64();
     if (++g_ticks % 300 == 1) Log("Platform_Tick #%u", g_ticks);
     Drain();
     auto fn = Fwd<void (*)(void*)>("EOS_Platform_Tick");
@@ -193,6 +202,18 @@ static void SxPlatformRelease(void* handle) {
     Log("Platform_Release");
     auto fn = Fwd<void (*)(void*)>("EOS_Platform_Release");
     if (fn) fn(handle);
+}
+
+// Epic and Product user ids carry a trailing checksum digit that our synthetic
+// values do not satisfy, so the real validators reject them. Answer directly.
+static int32_t SxPuidValid(const char* id) {
+    Log("ProductUserId_IsValid(%s) -> %d", id ? id : "null", id ? 1 : 0);
+    return id ? 1 : 0;
+}
+
+static int32_t SxEpicValid(const char* id) {
+    Log("EpicAccountId_IsValid(%s) -> %d", id ? id : "null", id ? 1 : 0);
+    return id ? 1 : 0;
 }
 
 static void* SxAuthLogin(void* handle, const void* options, void* clientData, void (*done)(const void*)) {
@@ -298,6 +319,22 @@ static uint32_t SxConnectLinkAccount(void*, const void*, void* clientData, void 
     return kOk;
 }
 
+static uint32_t SxConnectCopyIdToken(void*, const void*, ConnectIdToken** out) {
+    if (!out) return kNotFound;
+    g_connectToken.productUserId = Puid();
+    *out = &g_connectToken;
+    Log("Connect_CopyIdToken -> synthetic");
+    return kOk;
+}
+
+static void SxConnectIdTokenRelease(ConnectIdToken*) {}
+
+static uint32_t SxConnectExternalMapping(void*, const void*, const char** out) {
+    Log("Connect_GetExternalAccountMapping -> PUID");
+    if (out) *out = Puid();
+    return kOk;
+}
+
 static void* SxLobbyCreate(void* handle, const void*, void* clientData, void (*done)(const void*)) {
     Log("Lobby_CreateLobby -> %s", LobbyId());
     Defer(done, clientData, static_cast<int32_t>(kOk), [](uint8_t* b) { FillId(b, LobbyId()); });
@@ -376,6 +413,8 @@ void ResolveAll() {
         {"EOS_Platform_GetP2PInterface", reinterpret_cast<FARPROC>(&SxGetP2P)},
         {"EOS_Platform_Create", reinterpret_cast<FARPROC>(&SxPlatformCreate)},
         {"EOS_Platform_Release", reinterpret_cast<FARPROC>(&SxPlatformRelease)},
+        {"EOS_ProductUserId_IsValid", reinterpret_cast<FARPROC>(&SxPuidValid)},
+        {"EOS_EpicAccountId_IsValid", reinterpret_cast<FARPROC>(&SxEpicValid)},
         {"EOS_Auth_Login", reinterpret_cast<FARPROC>(&SxAuthLogin)},
         {"EOS_Auth_Logout", reinterpret_cast<FARPROC>(&SxAuthLogout)},
         {"EOS_Auth_GetLoggedInAccountsCount", reinterpret_cast<FARPROC>(&SxAuthAccountCount)},
@@ -398,6 +437,9 @@ void ResolveAll() {
         {"EOS_Connect_CreateDeviceId", reinterpret_cast<FARPROC>(&SxConnectCreateDeviceId)},
         {"EOS_Connect_CreateUser", reinterpret_cast<FARPROC>(&SxConnectCreateUser)},
         {"EOS_Connect_LinkAccount", reinterpret_cast<FARPROC>(&SxConnectLinkAccount)},
+        {"EOS_Connect_CopyIdToken", reinterpret_cast<FARPROC>(&SxConnectCopyIdToken)},
+        {"EOS_Connect_IdToken_Release", reinterpret_cast<FARPROC>(&SxConnectIdTokenRelease)},
+        {"EOS_Connect_GetExternalAccountMapping", reinterpret_cast<FARPROC>(&SxConnectExternalMapping)},
         {"EOS_Lobby_CreateLobby", reinterpret_cast<FARPROC>(&SxLobbyCreate)},
         {"EOS_Lobby_JoinLobby", reinterpret_cast<FARPROC>(&SxLobbyJoin)},
         {"EOS_Lobby_LeaveLobby", reinterpret_cast<FARPROC>(&SxLobbyLeave)},
