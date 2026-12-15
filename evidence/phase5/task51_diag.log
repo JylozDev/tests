@@ -1,0 +1,29 @@
+vs=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
+vcvars=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat exists=True
+envTxt exists=True size=8221
+DUMP PATH len=2124 head=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64;C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\VC\VCPackages;C:\Pro
+DUMP INCLUDE len=522 head=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\include;C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\VS\include;C:\Program Files
+DUMP LIB len=227 head=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\lib\x64;C:\Program Files (x86)\Windows Kits\10\lib\10.0.28000.0\ucrt\x64;C:\Program Files (x86)\Windows Kits\10
+DUMP VCToolsInstallDir len=90 head=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\
+DUMP VCToolsVersion len=12 head=14.44.35207
+DUMP WindowsSDKVersion len=14 head=10.0.28000.0\
+DUMP VCINSTALLDIR len=67 head=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\
+after: VCToolsInstallDir=
+analyse de "VC\Tools\MSVC" - S‚quence d'‚chappement \T non reconnue.
+Au caractŠre C:\Users\Administrator\Desktop\test\test\evidence\phase5\diag_env.ps1:23 : 48
++ ...  len=$($env:PATH.Length) hasMSVC=$($env:PATH -match 'VC\Tools\MSVC')"
++                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (:) [], ArgumentException
+    + FullyQualifiedErrorId : System.ArgumentException
+ 
+after: PATH len=0 hasMSVC=
+Join-Path : Impossible de lier l'argument au paramŠtre ®ÿPathÿ¯, car il a la valeur Null.
+Au caractŠre C:\Users\Administrator\Desktop\test\test\evidence\phase5\diag_env.ps1:24 : 47
++ ... t: $(Test-Path -LiteralPath (Join-Path $env:VCToolsInstallDir 'bin\Ho ...
++                                            ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidData : (:) [Join-Path], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.JoinPathCom 
+   mand
+ 
+cl test: 
+get-command: 

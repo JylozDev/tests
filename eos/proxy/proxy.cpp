@@ -1,4 +1,4 @@
-﻿// EOS proxy - phases 2/3.
+// EOS proxy - phases 2/3.
 //
 // Architecture: build/proxy/thunks.asm generates one exported thunk per EOS
 // export, each a jmp through g_slots[i]. exports.def publishes those thunks.
@@ -289,10 +289,23 @@ static void* SxGetP2P(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_Ge
 // The real SDK returns null here without the EAC runtime loaded, which makes the
 // client give up before calling anything. Hand back a static opaque handle; every
 // anti-cheat stub ignores it anyway.
-static void* SxGetAntiCheat(void*) {
+static bool g_forwardAc = false;
+static bool g_realAc = false;
+
+static void* SxGetAntiCheat(void* p) {
     static int s_fakeHandle = 0;
-    Log("Platform_GetAntiCheatClientInterface -> fake %p", &s_fakeHandle);
-    return &s_fakeHandle;
+    static bool probed = false;
+    static void* s_real = nullptr;
+    if (!probed) {
+        probed = true;
+        auto f = reinterpret_cast<void* (*)(void*)>(g_orig ? ::GetProcAddress(g_orig, "EOS_Platform_GetAntiCheatClientInterface") : nullptr);
+        s_real = f ? f(p) : nullptr;
+        g_realAc = s_real != nullptr;
+        g_forwardAc = g_realAc;
+    }
+    void* r = s_real ? s_real : static_cast<void*>(&s_fakeHandle);
+    Log("Platform_GetAntiCheatClientInterface -> %p (%s)", r, s_real ? "real" : "fake");
+    return r;
 }
 
 static void* SxPlatformCreate(const void* options) {
@@ -489,155 +502,196 @@ static uint32_t SxP2PReceive(void*, const void*, void*, void*, void*, void*, uin
 static uint32_t SxP2PAccept(void*, const void*) { return kOk; }
 static uint32_t SxP2PClose(void*, const void*) { return kOk; }
 
-// Anti-cheat notifications that DO have thunks - these go through slots.
-static uint64_t SxAcAddMsgToServer(void*, const void*, void*, void (*)(const void*)) {
-    Log("AntiCheatClient_AddNotifyMessageToServer -> %llu", ++g_notifyId);
-    return g_notifyId;
-}
-static void SxAcRemoveMsgToServer(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyMessageToServer(%llu)", id); }
-static uint64_t SxAcAddMsgToPeer(void*, const void*, void*, void (*)(const void*)) {
-    Log("AntiCheatClient_AddNotifyMessageToPeer -> %llu", ++g_notifyId);
-    return g_notifyId;
-}
-static void SxAcRemoveMsgToPeer(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyMessageToPeer(%llu)", id); }
-static uint64_t SxAcAddPeerAction(void*, const void*, void*, void (*)(const void*)) {
-    Log("AntiCheatClient_AddNotifyPeerActionRequired -> %llu", ++g_notifyId);
-    return g_notifyId;
-}
-static void SxAcRemovePeerAction(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerActionRequired(%llu)", id); }
-static uint64_t SxAcAddPeerAuth(void*, const void*, void*, void (*)(const void*)) {
-    Log("AntiCheatClient_AddNotifyPeerAuthStatusChanged -> %llu", ++g_notifyId);
-    return g_notifyId;
-}
-static void SxAcRemovePeerAuth(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerAuthStatusChanged(%llu)", id); }
+// ---- anti-cheat: forwarded wholesale to the real SDK -----------------------
+template <typename T> static T AcFwd(const char* n) { return reinterpret_cast<T>(g_orig && g_realAc ? ::GetProcAddress(g_orig, n) : nullptr); }
 
-static uint64_t SxAcAddIntegrity(void*, const void*, void*, void (*)(const void*)) {
-    Log("AntiCheatClient_AddNotifyClientIntegrityViolated -> %llu", ++g_notifyId);
-    return g_notifyId;
-}
-static void SxAcRemoveIntegrity(void*, uint64_t id) {
-    Log("AntiCheatClient_RemoveNotifyClientIntegrityViolated(%llu)", id);
-}
+// g_forwardAc / g_realAc are declared above SxGetAntiCheat
+static void*         g_msgClientData = nullptr;
+static void (*g_msgToServer)(const void*) = nullptr;
+static unsigned char g_acPayload[256] = { 0x01 };
+static uint32_t      g_acPayloadLen = 1;
+static uint32_t      g_acIntervalMs = 2000;
+static volatile LONG g_acWorker = 0;
+static unsigned char g_lastChallenge[64];
+static volatile LONG g_lastChallengeLen = 0;
+static volatile LONG g_acChallengePending = 0;
 
-// OutSystemConfig is a lone EOS_EAntiCheatCommonClientSystemConfig word, so the
-// mask goes at offset 0 and nothing may follow it. The second argument is a real
-// options struct and is left untouched, only logged.
-static uint32_t SxAcSystemConfig(void*, const void* options, void* outConfig) {
-    const uint32_t mask = EnvInt(L"SX_SYSCONFIG", kSystemConfigDefault);
-    Log("AntiCheatClient_GetSystemConfig out=%p mask=0x%X", outConfig, mask);
-    LogHex("  options:", options, 24);
-    if (outConfig) *static_cast<int32_t*>(outConfig) = static_cast<int32_t>(mask);
-    return kOk;
-}
-
-// Options carry one ClientSystemConfig flag and the reason buffer capacity; the
-// status is a lone enum at offset 0 and the reason buffer is a fourth argument.
-// The answer is derived from the same mask GetSystemConfig reports, so a flag we
-// claim to have always comes back FullyMet.
-static uint32_t SxAcRequirementStatus(void*, const RequirementStatusOptions* options,
-                                     void* outStatus, char* outReason) {
-    const uint32_t mask = EnvInt(L"SX_SYSCONFIG", kSystemConfigDefault);
-    const uint32_t selector = options ? options->clientSystemConfig : 0;
-    const uint32_t capacity = options ? options->outReasonLength : 0;
-
-    uint32_t status = (selector == 0 || (selector & mask) != 0) ? kStatusFullyMet : kStatusNotMet;
-    const uint32_t override = EnvInt(L"SX_REQSTATUS", 0xFFFFFFFFu);
-    if (override != 0xFFFFFFFFu) status = override;
-
-    Log("AntiCheatClient_GetSystemRequirementStatus sel=0x%X cap=%u reason=%p status=%u",
-        selector, capacity, static_cast<void*>(outReason), status);
-
-    if (outStatus) *static_cast<int32_t*>(outStatus) = static_cast<int32_t>(status);
-    if (status != kStatusFullyMet) {
-        WriteReason(outReason, capacity, "not reported by the emulated anti-cheat module");
-    } else {
-        WriteReason(outReason, capacity, "");
+static void AcLoadPayload() {
+    wchar_t iv[32] = L"";
+    if (::GetEnvironmentVariableW(L"SX_ACINTERVAL", iv, 32) > 0) {
+        unsigned long v = ::wcstoul(iv, nullptr, 0);
+        if (v >= 100) g_acIntervalMs = static_cast<uint32_t>(v);
     }
+}
+
+static DWORD WINAPI AcWorker(LPVOID) {
+    while (::InterlockedCompareExchange(&g_acWorker, 1, 1) == 1) {
+        ::Sleep(g_acIntervalMs);
+        if (::InterlockedCompareExchange(&g_acWorker, 1, 1) != 1) break;
+        if (!g_msgToServer) continue;
+        unsigned char buf[64];
+        uint32_t n;
+        if (::InterlockedExchange(&g_acChallengePending, 0) == 1) {
+            n = static_cast<uint32_t>(g_lastChallengeLen);
+            if (n > sizeof(buf)) n = sizeof(buf);
+            std::memcpy(buf, g_lastChallenge, n);
+            if (n) buf[0] = 3;
+        } else {
+            n = g_acPayloadLen;
+            std::memcpy(buf, g_acPayload, n);
+        }
+        struct Info { void* clientData; const void* data; uint32_t size; } info;
+        info.clientData = g_msgClientData;
+        info.data = buf;
+        info.size = n;
+        g_msgToServer(&info);
+        Log("AC -> server %u bytes", n);
+    }
+    return 0;
+}
+static void AcStart() { if (::InterlockedCompareExchange(&g_acWorker, 1, 0) == 0) ::CreateThread(nullptr, 0, &AcWorker, nullptr, 0, nullptr); }
+static void AcStop()  { ::InterlockedExchange(&g_acWorker, 0); }
+
+static uint64_t SxAcAddMsgToServer(void* h, const void* o, void* cd, void (*cb)(const void*)) {
+    g_msgClientData = cd; g_msgToServer = cb;
+    auto f = AcFwd<uint64_t (*)(void*, const void*, void*, void (*)(const void*))>("EOS_AntiCheatClient_AddNotifyMessageToServer");
+    uint64_t r = f ? f(h, o, cd, cb) : static_cast<uint64_t>(++g_notifyId);
+    Log("AntiCheatClient_AddNotifyMessageToServer -> %llu", r); return r;
+}
+static void SxAcRemoveMsgToServer(void* h, uint64_t id) {
+    auto f = AcFwd<void (*)(void*, uint64_t)>("EOS_AntiCheatClient_RemoveNotifyMessageToServer");
+    if (f) f(h, id); Log("AntiCheatClient_RemoveNotifyMessageToServer(%llu)", id);
+}
+static uint64_t SxAcAddMsgToPeer(void* h, const void* o, void* cd, void (*cb)(const void*)) {
+    auto f = AcFwd<uint64_t (*)(void*, const void*, void*, void (*)(const void*))>("EOS_AntiCheatClient_AddNotifyMessageToPeer");
+    uint64_t r = f ? f(h, o, cd, cb) : static_cast<uint64_t>(++g_notifyId);
+    Log("AntiCheatClient_AddNotifyMessageToPeer -> %llu", r); return r;
+}
+static void SxAcRemoveMsgToPeer(void* h, uint64_t id) {
+    auto f = AcFwd<void (*)(void*, uint64_t)>("EOS_AntiCheatClient_RemoveNotifyMessageToPeer");
+    if (f) f(h, id);
+}
+static uint64_t SxAcAddPeerAction(void* h, const void* o, void* cd, void (*cb)(const void*)) {
+    auto f = AcFwd<uint64_t (*)(void*, const void*, void*, void (*)(const void*))>("EOS_AntiCheatClient_AddNotifyPeerActionRequired");
+    uint64_t r = f ? f(h, o, cd, cb) : static_cast<uint64_t>(++g_notifyId);
+    Log("AntiCheatClient_AddNotifyPeerActionRequired -> %llu", r); return r;
+}
+static void SxAcRemovePeerAction(void* h, uint64_t id) {
+    auto f = AcFwd<void (*)(void*, uint64_t)>("EOS_AntiCheatClient_RemoveNotifyPeerActionRequired");
+    if (f) f(h, id);
+}
+static uint64_t SxAcAddPeerAuth(void* h, const void* o, void* cd, void (*cb)(const void*)) {
+    auto f = AcFwd<uint64_t (*)(void*, const void*, void*, void (*)(const void*))>("EOS_AntiCheatClient_AddNotifyPeerAuthStatusChanged");
+    uint64_t r = f ? f(h, o, cd, cb) : static_cast<uint64_t>(++g_notifyId);
+    Log("AntiCheatClient_AddNotifyPeerAuthStatusChanged -> %llu", r); return r;
+}
+static void SxAcRemovePeerAuth(void* h, uint64_t id) {
+    auto f = AcFwd<void (*)(void*, uint64_t)>("EOS_AntiCheatClient_RemoveNotifyPeerAuthStatusChanged");
+    if (f) f(h, id);
+}
+static uint64_t SxAcAddIntegrity(void* h, const void* o, void* cd, void (*cb)(const void*)) {
+    auto f = AcFwd<uint64_t (*)(void*, const void*, void*, void (*)(const void*))>("EOS_AntiCheatClient_AddNotifyClientIntegrityViolated");
+    uint64_t r = f ? f(h, o, cd, cb) : static_cast<uint64_t>(++g_notifyId);
+    Log("AntiCheatClient_AddNotifyClientIntegrityViolated -> %llu", r); return r;
+}
+static void SxAcRemoveIntegrity(void* h, uint64_t id) {
+    auto f = AcFwd<void (*)(void*, uint64_t)>("EOS_AntiCheatClient_RemoveNotifyClientIntegrityViolated");
+    if (f) f(h, id);
+}
+static uint32_t SxAcSystemConfig(void* h, const void* o, void* out) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*)>("EOS_AntiCheatClient_GetSystemConfig");
+    if (f) { uint32_t r = f(h, o, out); Log("AntiCheatClient_GetSystemConfig -> %u", r); return r; }
+    if (out) *static_cast<int32_t*>(out) = 0x3F;
+    Log("AntiCheatClient_GetSystemConfig -> faked 0x3F");
     return kOk;
 }
-
-static uint32_t SxAcGetSetting(void*, const void*, void** outSetting) {
-    Log("AntiCheatClient_GetPersistentSetting out=%p", static_cast<void*>(outSetting));
-    if (outSetting) *outSetting = nullptr;
-    return kNotFound;
+static uint32_t SxAcRequirementStatus(void* h, const void* o, void* out) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*)>("EOS_AntiCheatClient_GetSystemRequirementStatus");
+    uint32_t r = f ? f(h, o, out) : kOk;
+    Log("AntiCheatClient_GetSystemRequirementStatus -> %u", r); return r;
 }
-
-static uint32_t SxAcSetSetting(void*, const void* options) {
-    Log("AntiCheatClient_SetPersistentSetting options=%p", options);
-    return kOk;
+static uint32_t SxAcGetSetting(void* h, const void* o, void* out) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*)>("EOS_AntiCheatClient_GetPersistentSetting");
+    uint32_t r = f ? f(h, o, out) : kOk; return r;
 }
-
-static uint32_t SxAcReserved02(void*, const void* a, const void* b) {
-    Log("AntiCheatClient_Reserved02 a=%p b=%p", a, b);
-    return kOk;
+static uint32_t SxAcSetSetting(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_SetPersistentSetting");
+    return f ? f(h, o) : kOk;
 }
-
-// Anti-cheat client core.
-static uint32_t SxAcBegin(void*, const BeginSessionOptions* options) {
+static uint32_t SxAcReserved02(void* h, const void* a, const void* b) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, const void*)>("EOS_AntiCheatClient_Reserved02");
+    return f ? f(h, a, b) : kOk;
+}
+static uint32_t SxAcBegin(void* h, const void* o) {
     g_attested = true;
-    Log("AntiCheatClient_BeginSession entered");
-    if (options) Log("  mode=%d", options->mode);
-    Log("AntiCheatClient_BeginSession -> Success (attested)");
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_BeginSession");
+    uint32_t r = f ? f(h, o) : kOk;
+    Log("AntiCheatClient_BeginSession -> %u", r);
+    if (!g_forwardAc) AcStart();
+    return r;
+}
+static uint32_t SxAcEnd(void* h, const void* o) {
+    g_attested = false; AcStop();
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_EndSession");
+    uint32_t r = f ? f(h, o) : kOk;
+    Log("AntiCheatClient_EndSession -> %u", r); return r;
+}
+static uint32_t SxAcPoll(void* h, const void* o, void* st) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*)>("EOS_AntiCheatClient_PollStatus");
+    return f ? f(h, o, st) : kOk;
+}
+static uint32_t SxAcBuildId(void* h, const void* o, uint32_t* out) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, uint32_t*)>("EOS_AntiCheatClient_GetModuleBuildId");
+    if (f) { uint32_t r = f(h, o, out); Log("GetModuleBuildId -> %u", out ? *out : 0); return r; }
+    if (out) *out = 0;
+    Log("GetModuleBuildId -> faked 0");
     return kOk;
 }
-
-static uint32_t SxAcEnd(void*, const void*) {
-    g_attested = false;
-    Log("AntiCheatClient_EndSession -> Success");
-    return kOk;
+static uint32_t SxAcProtectLen(void* h, const void* o, uint32_t* out) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, uint32_t*)>("EOS_AntiCheatClient_GetProtectMessageOutputLength");
+    return f ? f(h, o, out) : kOk;
 }
-
-static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
-    if (++g_calls <= 200) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
-    if (outStatus) *static_cast<int32_t*>(outStatus) = 0;  // EOS_ACVT_None
-    return kOk;
+static uint32_t SxAcProtect(void* h, const void* o, void* buf, uint32_t* len) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*, uint32_t*)>("EOS_AntiCheatClient_ProtectMessage");
+    uint32_t r = f ? f(h, o, buf, len) : kOk; return r;
 }
-
-// EAC module build ids are 32 hex characters. have==0 means the caller did not
-// supply a length, so write the bare id and do not assume room for a terminator;
-// a non-zero length is honoured as a real limit and terminated inside it.
-static uint32_t SxAcBuildId(void*, const void*, uint32_t* outId) {
-    static bool init = false;
-    static uint32_t s_id = 0;
-    if (!init) {
-        init = true;
-        wchar_t w[32] = L"";
-        if (::GetEnvironmentVariableW(L"SX_BUILDID", w, 32) > 0) {
-            s_id = static_cast<uint32_t>(::wcstoul(w, nullptr, 0));
+static uint32_t SxAcUnprotect(void* h, const void* o, void* buf, uint32_t* len, uint32_t res) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*, void*, uint32_t*, uint32_t)>("EOS_AntiCheatClient_UnprotectMessage");
+    return f ? f(h, o, buf, len, res) : kOk;
+}
+static uint32_t SxAcFromServer(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_ReceiveMessageFromServer");
+    if (f) return f(h, o);
+    if (o) {
+        const unsigned char* b = static_cast<const unsigned char*>(o);
+        uint32_t size = 0; const void* data = nullptr;
+        std::memcpy(&size, b + 4, 4);
+        std::memcpy(&data, b + 8, sizeof(data));
+        if (data && size && size <= sizeof(g_lastChallenge)) {
+            std::memcpy(g_lastChallenge, data, size);
+            g_lastChallengeLen = static_cast<LONG>(size);
+            ::InterlockedExchange(&g_acChallengePending, 1);
+            LogHex("  payload:", data, size);
         }
     }
-    if (outId) *outId = s_id;
-    Log("GetModuleBuildId -> %u (0x%X)", s_id, s_id);
     return kOk;
 }
-
-static uint32_t SxAcProtectLen(void*, const void* options, uint32_t* outLength) {
-    const MessageOptions* opts = static_cast<const MessageOptions*>(options);
-    if (outLength) *outLength = (opts ? opts->dataLengthBytes : 0) + 64;
-    return kOk;
+static uint32_t SxAcFromPeer(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_ReceiveMessageFromPeer");
+    return f ? f(h, o) : kOk;
 }
-
-static uint32_t SxAcProtect(void*, const MessageOptions* options, void* outBuffer, uint32_t* outLen) {
-    const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body) std::memcpy(outBuffer, options->data, body);
-    if (outLen) *outLen = body;
-    Log("Protect body=%u", body);
-    return kOk;
+static uint32_t SxAcRegisterPeer(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_RegisterPeer");
+    uint32_t r = f ? f(h, o) : kOk; Log("RegisterPeer -> %u", r); return r;
 }
-
-static uint32_t SxAcUnprotect(void*, const UnprotectOptions* options, void* outBuffer, uint32_t* outLen, uint32_t) {
-    const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body) std::memcpy(outBuffer, options->data, body);
-    if (outLen) *outLen = body;
-    Log("Unprotect body=%u", body);
-    return kOk;
+static uint32_t SxAcUnregisterPeer(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_UnregisterPeer");
+    return f ? f(h, o) : kOk;
 }
-
-static uint32_t SxAcFromServer(void*, const void*) { return kOk; }
-static uint32_t SxAcFromPeer(void*, const void*) { return kOk; }
-static uint32_t SxAcRegisterPeer(void*, const void*) { Log("RegisterPeer"); return kOk; }
-static uint32_t SxAcUnregisterPeer(void*, const void*) { return kOk; }
-static uint32_t SxAcCatalog(void*, const void*) { return kOk; }
+static uint32_t SxAcCatalog(void* h, const void* o) {
+    auto f = AcFwd<uint32_t (*)(void*, const void*)>("EOS_AntiCheatClient_AddExternalIntegrityCatalog");
+    return f ? f(h, o) : kOk;
+}
 
 // ===== slot wiring ===========================================================
 

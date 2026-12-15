@@ -1,4 +1,7 @@
 ﻿Singularity-X build (Release)
-utc: 2026-12-15T14:41:45.2586514Z
+utc: 2026-12-15T18:59:23.4316988Z
 outputs:
+  C:\Users\Administrator\Desktop\test\test\build\bin\Release\sx-core.exe
+  C:\Users\Administrator\Desktop\test\test\build\bin\Release\sx-shim.exe
+  C:\Users\Administrator\Desktop\test\test\build\bin\Release\sx-cli.exe
   C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.dll
