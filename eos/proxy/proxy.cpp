@@ -5,6 +5,9 @@
 // This file owns g_slots, fills it from the real SDK (*_orig.dll), then
 // overwrites the slots it emulates. Nothing here is dllexported.
 //
+// The twelve anti-cheat core calls have no thunk, so they are defined below with
+// their real names inside an extern "C" block and forward to the SxAc* bodies.
+//
 // Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
 // on the game's own tick thread. A worker thread takes over only when Tick has
 // gone quiet, since some bindings swallow off-thread completions.
@@ -623,11 +626,61 @@ void ResolveAll() {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// Anti-cheat surface without thunks. The .def resolves these by name. The rest
-// of the anti-cheat family is dispatched through g_slots above.
+// Names the .def exports directly, because genproxy.ps1 emits no thunk for them.
+// Each wrapper is the real symbol the linker and the loader need; the body lives
+// in the namespace above so slot wiring and direct dispatch share one copy.
 // ---------------------------------------------------------------------------
 extern "C" {
 
+uint32_t EOS_AntiCheatClient_BeginSession(void* h, const BeginSessionOptions* options) {
+    return SxAcBegin(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_EndSession(void* h, const void* options) {
+    return SxAcEnd(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_PollStatus(void* h, const void* options, void* outStatus) {
+    return SxAcPoll(h, options, outStatus);
+}
+
+uint32_t EOS_AntiCheatClient_GetModuleBuildId(void* h, char* outBuffer, uint32_t* inOutLength) {
+    return SxAcBuildId(h, outBuffer, inOutLength);
+}
+
+uint32_t EOS_AntiCheatClient_GetProtectMessageOutputLength(void* h, const void* options, uint32_t* outLength) {
+    return SxAcProtectLen(h, options, outLength);
+}
+
+uint32_t EOS_AntiCheatClient_ProtectMessage(void* h, const MessageOptions* options, void* outBuffer, uint32_t* inOutLength) {
+    return SxAcProtect(h, options, outBuffer, inOutLength);
+}
+
+uint32_t EOS_AntiCheatClient_UnprotectMessage(void* h, const UnprotectOptions* options, void* outBuffer, uint32_t* outLength, uint32_t reserved) {
+    return SxAcUnprotect(h, options, outBuffer, outLength, reserved);
+}
+
+uint32_t EOS_AntiCheatClient_ReceiveMessageFromServer(void* h, const void* options) {
+    return SxAcFromServer(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_ReceiveMessageFromPeer(void* h, const void* options) {
+    return SxAcFromPeer(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_RegisterPeer(void* h, const void* options) {
+    return SxAcRegisterPeer(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_UnregisterPeer(void* h, const void* options) {
+    return SxAcUnregisterPeer(h, options);
+}
+
+uint32_t EOS_AntiCheatClient_AddExternalIntegrityCatalog(void* h, const void* options) {
+    return SxAcCatalog(h, options);
+}
+
+// The remaining two notification pairs have no thunk either.
 uint64_t EOS_AntiCheatClient_AddNotifyConnectionAcceptance(void*, const void*, void*, void (*)(const void*)) {
     Log("AntiCheatClient_AddNotifyConnectionAcceptance -> %llu", ++g_notifyId);
     return g_notifyId;
@@ -665,4 +718,4 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     return TRUE;
 }
 
-}
+}  // extern "C"
