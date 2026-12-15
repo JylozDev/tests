@@ -7,6 +7,9 @@
 //
 // The twelve anti-cheat core calls have no thunk, so they are defined below with
 // their real names inside an extern "C" block and forward to the SxAc* bodies.
+// The whole anti-cheat family is stubbed: the real SDK dereferences the handle as
+// an interface struct, and ours is a static int, so any forwarded anti-cheat call
+// faults.
 //
 // Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
 // on the game's own tick thread. A worker thread takes over only when Tick has
@@ -454,6 +457,49 @@ static uint64_t SxAcAddPeerAuth(void*, const void*, void*, void (*)(const void*)
 }
 static void SxAcRemovePeerAuth(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerAuthStatusChanged(%llu)", id); }
 
+static uint64_t SxAcAddIntegrity(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyClientIntegrityViolated -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+static void SxAcRemoveIntegrity(void*, uint64_t id) {
+    Log("AntiCheatClient_RemoveNotifyClientIntegrityViolated(%llu)", id);
+}
+
+// Out structs: keep the caller's apiVersion at offset 0 and zero the rest of a
+// small block. Anything larger would risk writing past a caller's local.
+static uint32_t SxAcSystemConfig(void*, const void*, void* outConfig) {
+    const int32_t apiVersion =
+        outConfig ? *static_cast<int32_t*>(outConfig) : 0;
+    Log("AntiCheatClient_GetSystemConfig out=%p apiVersion=%d",
+        static_cast<void*>(outConfig), apiVersion);
+    if (outConfig) std::memset(static_cast<uint8_t*>(outConfig) + 4, 0, 28);
+    return kOk;
+}
+
+static uint32_t SxAcRequirementStatus(void*, const void*, void* outStatus) {
+    const int32_t apiVersion = outStatus ? *static_cast<int32_t*>(outStatus) : 0;
+    Log("AntiCheatClient_GetSystemRequirementStatus out=%p apiVersion=%d",
+        static_cast<void*>(outStatus), apiVersion);
+    if (outStatus) std::memset(static_cast<uint8_t*>(outStatus) + 4, 0, 28);
+    return kOk;
+}
+
+static uint32_t SxAcGetSetting(void*, const void*, void** outSetting) {
+    Log("AntiCheatClient_GetPersistentSetting out=%p", static_cast<void*>(outSetting));
+    if (outSetting) *outSetting = nullptr;
+    return kNotFound;
+}
+
+static uint32_t SxAcSetSetting(void*, const void* options) {
+    Log("AntiCheatClient_SetPersistentSetting options=%p", options);
+    return kOk;
+}
+
+static uint32_t SxAcReserved02(void*, const void* a, const void* b) {
+    Log("AntiCheatClient_Reserved02 a=%p b=%p", a, b);
+    return kOk;
+}
+
 // Anti-cheat client core.
 static uint32_t SxAcBegin(void*, const BeginSessionOptions* options) {
     g_attested = true;
@@ -617,6 +663,13 @@ void ResolveAll() {
         {"EOS_AntiCheatClient_RemoveNotifyPeerActionRequired", reinterpret_cast<FARPROC>(&SxAcRemovePeerAction)},
         {"EOS_AntiCheatClient_AddNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcAddPeerAuth)},
         {"EOS_AntiCheatClient_RemoveNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcRemovePeerAuth)},
+        {"EOS_AntiCheatClient_AddNotifyClientIntegrityViolated", reinterpret_cast<FARPROC>(&SxAcAddIntegrity)},
+        {"EOS_AntiCheatClient_RemoveNotifyClientIntegrityViolated", reinterpret_cast<FARPROC>(&SxAcRemoveIntegrity)},
+        {"EOS_AntiCheatClient_GetSystemConfig", reinterpret_cast<FARPROC>(&SxAcSystemConfig)},
+        {"EOS_AntiCheatClient_GetSystemRequirementStatus", reinterpret_cast<FARPROC>(&SxAcRequirementStatus)},
+        {"EOS_AntiCheatClient_GetPersistentSetting", reinterpret_cast<FARPROC>(&SxAcGetSetting)},
+        {"EOS_AntiCheatClient_SetPersistentSetting", reinterpret_cast<FARPROC>(&SxAcSetSetting)},
+        {"EOS_AntiCheatClient_Reserved02", reinterpret_cast<FARPROC>(&SxAcReserved02)},
         {"EOS_AntiCheatClient_BeginSession", reinterpret_cast<FARPROC>(&SxAcBegin)},
         {"EOS_AntiCheatClient_EndSession", reinterpret_cast<FARPROC>(&SxAcEnd)},
         {"EOS_AntiCheatClient_PollStatus", reinterpret_cast<FARPROC>(&SxAcPoll)},

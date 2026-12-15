@@ -14,4 +14,7 @@ build/proxy/
 # scratch
 *.tmp
 _t/
-'@ | Set-Content -Encoding utf8NoBOM .gitignore
+'@ | Set-Content -Encoding utf8NoBOM .gitignorebuild/
+build.log
+*.obj
+*.pdb
