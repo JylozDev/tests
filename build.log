@@ -1,6 +1,6 @@
 ﻿**********************
 Début de la transcription Windows PowerShell
-Heure de début : 20261215005313
+Heure de début : 20261215010945
 Nom d'utilisateur : SIL3113\Administrator
 Utilisateur runAs :  SIL3113\Administrator
 Nom de la configuration : 
@@ -16,9 +16,9 @@ WSManStackVersion: 3.0
 PSRemotingProtocolVersion: 2.3
 SerializationVersion: 1.1.0.1
 **********************
-  built C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.dll
-OK: 1 target(s) -> C:\Users\Administrator\Desktop\test\test\build\bin\Release
+  eos\proxy\proxy.cpp(110): error C3861: 'FaultFilter': identifier not found
+  eos\proxy\proxy.cpp(110): error C2184: '<error type>': illegal type for __except expression
 **********************
 Fin de la transcription Windows PowerShell
-Heure de fin : 20261215005328
+Heure de fin : 20261215011002
 **********************

@@ -37,6 +37,7 @@ volatile bool g_stop = false;
 uint32_t g_ticks = 0;
 uint64_t g_lastTickMs = 0;
 uint32_t g_drains = 0;
+uint64_t g_notifyId = 0;
 SRWLOCK g_logLock = SRWLOCK_INIT;
 wchar_t g_logPath[MAX_PATH] = L"";
 uint32_t g_calls = 0;
@@ -102,6 +103,14 @@ void Defer(void (*fn)(const void*), void* clientData, int32_t result,
     Log("queued completion fn=%p", reinterpret_cast<void*>(fn));
 }
 
+// Kept separate from Drain: a __try function may not need object unwinding.
+void CallOne(void (*fn)(const void*), const void* info) {
+    __try {
+        fn(info);
+    } __except (FaultFilter(GetExceptionCode())) {
+    }
+}
+
 void Drain() {
     std::vector<Pending> batch;
     {
@@ -112,7 +121,7 @@ void Drain() {
     ++g_drains;
     Log("draining %zu completion(s)", batch.size());
     for (auto& p : batch) {
-        p.fn(p.info.data());
+        CallOne(p.fn, p.info.data());
         Log("completion returned");
     }
 }
@@ -190,6 +199,15 @@ static void* SxGetConnect(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platfor
 static void* SxGetLobby(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetLobbyInterface"); return f ? f(p) : nullptr; }
 static void* SxGetSessions(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetSessionsInterface"); return f ? f(p) : nullptr; }
 static void* SxGetP2P(void* p) { auto f = Fwd<void* (*)(void*)>("EOS_Platform_GetP2PInterface"); return f ? f(p) : nullptr; }
+
+// The real SDK returns null here without the EAC runtime loaded, which makes the
+// client give up before calling anything. Hand back a static opaque handle; every
+// anti-cheat stub ignores it anyway.
+static void* SxGetAntiCheat(void*) {
+    static int s_fakeHandle = 0;
+    Log("Platform_GetAntiCheatClientInterface -> fake %p", &s_fakeHandle);
+    return &s_fakeHandle;
+}
 
 static void* SxPlatformCreate(const void* options) {
     auto fn = Fwd<void* (*)(const void*)>("EOS_Platform_Create");
@@ -385,6 +403,28 @@ static uint32_t SxP2PReceive(void*, const void*, void*, void*, void*, void*, uin
 static uint32_t SxP2PAccept(void*, const void*) { return kOk; }
 static uint32_t SxP2PClose(void*, const void*) { return kOk; }
 
+// Anti-cheat notifications that DO have thunks - these go through slots.
+static uint64_t SxAcAddMsgToServer(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyMessageToServer -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+static void SxAcRemoveMsgToServer(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyMessageToServer(%llu)", id); }
+static uint64_t SxAcAddMsgToPeer(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyMessageToPeer -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+static void SxAcRemoveMsgToPeer(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyMessageToPeer(%llu)", id); }
+static uint64_t SxAcAddPeerAction(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyPeerActionRequired -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+static void SxAcRemovePeerAction(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerActionRequired(%llu)", id); }
+static uint64_t SxAcAddPeerAuth(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyPeerAuthStatusChanged -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+static void SxAcRemovePeerAuth(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerAuthStatusChanged(%llu)", id); }
+
 
 // ===== slot wiring ===========================================================
 
@@ -411,6 +451,7 @@ void ResolveAll() {
         {"EOS_Platform_GetLobbyInterface", reinterpret_cast<FARPROC>(&SxGetLobby)},
         {"EOS_Platform_GetSessionsInterface", reinterpret_cast<FARPROC>(&SxGetSessions)},
         {"EOS_Platform_GetP2PInterface", reinterpret_cast<FARPROC>(&SxGetP2P)},
+        {"EOS_Platform_GetAntiCheatClientInterface", reinterpret_cast<FARPROC>(&SxGetAntiCheat)},
         {"EOS_Platform_Create", reinterpret_cast<FARPROC>(&SxPlatformCreate)},
         {"EOS_Platform_Release", reinterpret_cast<FARPROC>(&SxPlatformRelease)},
         {"EOS_ProductUserId_IsValid", reinterpret_cast<FARPROC>(&SxPuidValid)},
@@ -458,6 +499,14 @@ void ResolveAll() {
         {"EOS_P2P_ReceivePacket", reinterpret_cast<FARPROC>(&SxP2PReceive)},
         {"EOS_P2P_AcceptConnection", reinterpret_cast<FARPROC>(&SxP2PAccept)},
         {"EOS_P2P_CloseConnection", reinterpret_cast<FARPROC>(&SxP2PClose)},
+        {"EOS_AntiCheatClient_AddNotifyMessageToServer", reinterpret_cast<FARPROC>(&SxAcAddMsgToServer)},
+        {"EOS_AntiCheatClient_RemoveNotifyMessageToServer", reinterpret_cast<FARPROC>(&SxAcRemoveMsgToServer)},
+        {"EOS_AntiCheatClient_AddNotifyMessageToPeer", reinterpret_cast<FARPROC>(&SxAcAddMsgToPeer)},
+        {"EOS_AntiCheatClient_RemoveNotifyMessageToPeer", reinterpret_cast<FARPROC>(&SxAcRemoveMsgToPeer)},
+        {"EOS_AntiCheatClient_AddNotifyPeerActionRequired", reinterpret_cast<FARPROC>(&SxAcAddPeerAction)},
+        {"EOS_AntiCheatClient_RemoveNotifyPeerActionRequired", reinterpret_cast<FARPROC>(&SxAcRemovePeerAction)},
+        {"EOS_AntiCheatClient_AddNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcAddPeerAuth)},
+        {"EOS_AntiCheatClient_RemoveNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcRemovePeerAuth)},
     };
 
     for (const auto& entry : kOverrides) {
@@ -477,15 +526,30 @@ void ResolveAll() {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// Anti-cheat surface. These twelve have no generated thunk - genproxy.ps1 omits
-// them from the asm - so the .def resolves against these symbols by name. They
-// are the only part of the surface exported directly instead of via g_slots.
+// Anti-cheat surface without thunks. The .def resolves these by name. The rest
+// of the anti-cheat family is dispatched through g_slots above.
 // ---------------------------------------------------------------------------
 extern "C" {
 
+uint64_t EOS_AntiCheatClient_AddNotifyConnectionAcceptance(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyConnectionAcceptance -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+
+void EOS_AntiCheatClient_RemoveNotifyConnectionAcceptance(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyConnectionAcceptance(%llu)", id); }
+
+uint64_t EOS_AntiCheatClient_AddNotifyConnectionRequest(void*, const void*, void*, void (*)(const void*)) {
+    Log("AntiCheatClient_AddNotifyConnectionRequest -> %llu", ++g_notifyId);
+    return g_notifyId;
+}
+
+void EOS_AntiCheatClient_RemoveNotifyConnectionRequest(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyConnectionRequest(%llu)", id); }
+
 uint32_t EOS_AntiCheatClient_BeginSession(void*, const BeginSessionOptions* options) {
+    Log("AntiCheatClient_BeginSession options=%p", static_cast<const void*>(options));
     g_attested = true;
-    Log("AntiCheatClient_BeginSession mode=%d -> Success (attested)", options ? options->mode : -1);
+    if (options) Log("  mode=%d", options->mode);
+    Log("AntiCheatClient_BeginSession -> Success (attested)");
     return kOk;
 }
 
@@ -501,13 +565,25 @@ uint32_t EOS_AntiCheatClient_PollStatus(void*, const void*, void* outStatus) {
     return kOk;
 }
 
+// EAC module build ids are 32 hex characters. The length is reported INCLUDING
+// the terminator, and the terminator is always written - a caller that strlen()s
+// the result would otherwise run off the end.
 uint32_t EOS_AntiCheatClient_GetModuleBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
-    static const char kId[] = "singularityx+eac-emulation";
-    const uint32_t have = inOutLength ? *inOutLength : 0;
+    static const char kId[] = "0123456789abcdef0123456789abcdef";
     const uint32_t want = static_cast<uint32_t>(sizeof(kId) - 1);
-    if (outBuffer && have) std::memcpy(outBuffer, kId, have < want ? have : want);
-    if (inOutLength) *inOutLength = want;
-    Log("GetModuleBuildId -> %u bytes", want);
+    const uint32_t need = want + 1;
+    const uint32_t have = inOutLength ? *inOutLength : 0;
+    Log("GetModuleBuildId buf=%p have=%u", static_cast<void*>(outBuffer), have);
+
+    uint32_t chars = want;
+    if (have && have <= want) chars = have - 1;
+    if (outBuffer) {
+        std::memcpy(outBuffer, kId, chars);
+        outBuffer[chars] = '\0';
+    }
+    if (inOutLength) *inOutLength = need;
+
+    Log("GetModuleBuildId -> wrote %u + NUL, need %u", chars, need);
     return kOk;
 }
 
