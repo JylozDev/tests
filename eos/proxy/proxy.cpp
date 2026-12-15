@@ -11,6 +11,11 @@
 // an interface struct, and ours is a static int, so any forwarded anti-cheat call
 // faults.
 //
+// GetSystemConfig's out parameter is EOS_EAntiCheatCommonClientSystemConfig, a
+// flag mask where 0 means None. It is one 4-byte word, not a struct.
+// SX_SYSCONFIG overrides the mask and SX_REQSTATUS the requirement status, so
+// candidate values can be swept without rebuilding.
+//
 // Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
 // on the game's own tick thread. A worker thread takes over only when Tick has
 // gone quiet, since some bindings swallow off-thread completions.
@@ -21,6 +26,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <mutex>
@@ -36,6 +42,10 @@ namespace {
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kNotFound = 6;
 constexpr int32_t kApiVersion = 1;
+
+// TPM | SecureBoot | KernelCodeIntegrity | IOMMU | StableOSVersion |
+// StrictInjectionPolicy. What a normal Secure Boot machine with a TPM reports.
+constexpr uint32_t kSystemConfigDefault = 0x3F;
 
 HMODULE g_orig = nullptr;
 HANDLE g_drainThread = nullptr;
@@ -91,6 +101,34 @@ void Log(const char* format, ...) {
         ::CloseHandle(file);
     }
     ::ReleaseSRWLockExclusive(&g_logLock);
+}
+
+// First n bytes of a caller struct, so unknown layouts are visible.
+void LogHex(const char* label, const void* p, size_t n) {
+    if (!p) { Log("%s <null>", label); return; }
+    if (n > 64) n = 64;
+    char out[3 * 64 + 1] = {};
+    const uint8_t* b = static_cast<const uint8_t*>(p);
+    size_t offset = 0;
+    for (size_t i = 0; i < n; ++i) {
+        offset += static_cast<size_t>(
+            ::sprintf_s(out + offset, sizeof(out) - offset, "%02X ", b[i]));
+    }
+    Log("%s %s", label, out);
+}
+
+// Writes through a possibly-const pointer, for probing unknown layouts.
+void WriteI32(const void* base, size_t offset, uint32_t value) {
+    if (!base) return;
+    auto* p = const_cast<uint8_t*>(static_cast<const uint8_t*>(base)) + offset;
+    *reinterpret_cast<int32_t*>(p) = static_cast<int32_t>(value);
+}
+
+uint32_t EnvInt(const wchar_t* name, uint32_t fallback) {
+    wchar_t buffer[32] = L"";
+    const DWORD len = ::GetEnvironmentVariableW(name, buffer, 32);
+    if (len == 0 || len >= 32) return fallback;
+    return static_cast<uint32_t>(::wcstoul(buffer, nullptr, 0));
 }
 
 void Defer(void (*fn)(const void*), void* clientData, int32_t result,
@@ -212,7 +250,7 @@ IdToken g_idToken{kApiVersion, nullptr, kJwt};
 AuthToken g_authToken{kApiVersion, nullptr, "sx-access", "sx-refresh", 86400.0, 0.0, "epic", kJwt, nullptr};
 UserInfo g_userInfo{kApiVersion, nullptr, "FR", nullptr, "en", 0};
 ConnectIdToken g_connectToken{kApiVersion, nullptr, kJwt};
-void* g_sessionMod = reinterpret_cast<void*>(static_cast<uintptr_t>(0x5158));
+void* g_sessionMod = reinterpret_cast<void*>(0x5158);
 
 void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id)); }
 
@@ -465,22 +503,23 @@ static void SxAcRemoveIntegrity(void*, uint64_t id) {
     Log("AntiCheatClient_RemoveNotifyClientIntegrityViolated(%llu)", id);
 }
 
-// Out structs: keep the caller's apiVersion at offset 0 and zero the rest of a
-// small block. Anything larger would risk writing past a caller's local.
-static uint32_t SxAcSystemConfig(void*, const void*, void* outConfig) {
-    const int32_t apiVersion =
-        outConfig ? *static_cast<int32_t*>(outConfig) : 0;
-    Log("AntiCheatClient_GetSystemConfig out=%p apiVersion=%d",
-        static_cast<void*>(outConfig), apiVersion);
-    if (outConfig) std::memset(static_cast<uint8_t*>(outConfig) + 4, 0, 28);
+// OutSystemConfig is a lone EOS_EAntiCheatCommonClientSystemConfig word, so the
+// mask goes at offset 0 and nothing may follow it. The second argument is a real
+// options struct and is left untouched, only logged.
+static uint32_t SxAcSystemConfig(void*, const void* options, void* outConfig) {
+    const uint32_t mask = EnvInt(L"SX_SYSCONFIG", kSystemConfigDefault);
+    Log("AntiCheatClient_GetSystemConfig out=%p mask=0x%X", outConfig, mask);
+    LogHex("  options:", options, 32);
+    if (outConfig) *static_cast<int32_t*>(outConfig) = static_cast<int32_t>(mask);
     return kOk;
 }
 
-static uint32_t SxAcRequirementStatus(void*, const void*, void* outStatus) {
-    const int32_t apiVersion = outStatus ? *static_cast<int32_t*>(outStatus) : 0;
-    Log("AntiCheatClient_GetSystemRequirementStatus out=%p apiVersion=%d",
-        static_cast<void*>(outStatus), apiVersion);
-    if (outStatus) std::memset(static_cast<uint8_t*>(outStatus) + 4, 0, 28);
+static uint32_t SxAcRequirementStatus(void*, const void* options, void* outStatus) {
+    const uint32_t value = EnvInt(L"SX_REQSTATUS", 2);
+    Log("AntiCheatClient_GetSystemRequirementStatus out=%p value=%u",
+        static_cast<void*>(outStatus), value);
+    LogHex("  options:", options, 32);
+    WriteI32(outStatus, 4, value);
     return kOk;
 }
 
@@ -755,7 +794,7 @@ uint32_t EOS_AntiCheatClient_AddExternalIntegrityCatalog(void* h, const void* op
     return SxAcCatalog(h, options);
 }
 
-// The remaining two notification pairs have no thunk either.
+// Not in the 1.20 export set; harmless if resolved, so they stay.
 uint64_t EOS_AntiCheatClient_AddNotifyConnectionAcceptance(void*, const void*, void*, void (*)(const void*)) {
     Log("AntiCheatClient_AddNotifyConnectionAcceptance -> %llu", ++g_notifyId);
     return g_notifyId;
