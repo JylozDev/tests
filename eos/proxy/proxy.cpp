@@ -1,4 +1,4 @@
-// EOS proxy - phases 2/3.
+﻿// EOS proxy - phases 2/3.
 //
 // Architecture: build/proxy/thunks.asm generates one exported thunk per EOS
 // export, each a jmp through g_slots[i]. exports.def publishes those thunks.
@@ -588,7 +588,7 @@ static uint32_t SxAcEnd(void*, const void*) {
 }
 
 static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
-    if (++g_calls % 240 == 1) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
+    if (++g_calls <= 200) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
     if (outStatus) *static_cast<int32_t*>(outStatus) = 0;  // EOS_ACVT_None
     return kOk;
 }
@@ -597,8 +597,17 @@ static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
 // supply a length, so write the bare id and do not assume room for a terminator;
 // a non-zero length is honoured as a real limit and terminated inside it.
 static uint32_t SxAcBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
-    static const char kId[] = "0123456789abcdef0123456789abcdef";
-    const uint32_t want = static_cast<uint32_t>(sizeof(kId) - 1);   // 32
+    static char s_env[64] = "";
+    if (s_env[0] == '\0') {
+        wchar_t w[64] = L"";
+        if (::GetEnvironmentVariableW(L"SX_BUILDID", w, 64) > 0) {
+            ::WideCharToMultiByte(CP_UTF8, 0, w, -1, s_env, 64, nullptr, nullptr);
+        } else {
+            std::strcpy(s_env, "0123456789abcdef0123456789abcdef");
+        }
+    }
+    const char* const kId = s_env;
+    const uint32_t want = static_cast<uint32_t>(std::strlen(kId));   // 32
     const uint32_t have = inOutLength ? *inOutLength : 0;
     Log("GetModuleBuildId buf=%p len=%p have=%u", static_cast<void*>(outBuffer),
         static_cast<void*>(inOutLength), have);
