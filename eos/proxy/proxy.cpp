@@ -103,6 +103,15 @@ void Defer(void (*fn)(const void*), void* clientData, int32_t result,
     Log("queued completion fn=%p", reinterpret_cast<void*>(fn));
 }
 
+// SEH filter. Plain int, no objects, no throw - an __except expression may only
+// be a constant or an integral function call, and the helper has to be visible
+// at the point of use. Executes the handler for access violations and lets
+// everything else continue searching.
+static int FaultFilter(unsigned long code) {
+    Log("!! fault code=0x%08lX", code);
+    return (code == 0xC0000005UL) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH;
+}
+
 // Kept separate from Drain: a __try function may not need object unwinding.
 void CallOne(void (*fn)(const void*), const void* info) {
     __try {
@@ -425,6 +434,82 @@ static uint64_t SxAcAddPeerAuth(void*, const void*, void*, void (*)(const void*)
 }
 static void SxAcRemovePeerAuth(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyPeerAuthStatusChanged(%llu)", id); }
 
+// Anti-cheat client core.
+static uint32_t SxAcBegin(void*, const BeginSessionOptions* options) {
+    g_attested = true;
+    Log("AntiCheatClient_BeginSession entered");
+    if (options) Log("  mode=%d", options->mode);
+    Log("AntiCheatClient_BeginSession -> Success (attested)");
+    return kOk;
+}
+
+static uint32_t SxAcEnd(void*, const void*) {
+    g_attested = false;
+    Log("AntiCheatClient_EndSession -> Success");
+    return kOk;
+}
+
+static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
+    if (++g_calls % 240 == 1) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
+    if (outStatus) *static_cast<int32_t*>(outStatus) = 0;  // EOS_ACVT_None
+    return kOk;
+}
+
+// EAC module build ids are 32 hex characters. have==0 means "fill the buffer",
+// so write the id and NUL-terminate; a short but non-zero buffer is honoured as
+// a real limit. The reported length always includes the terminator.
+static uint32_t SxAcBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
+    static const char kId[] = "0123456789abcdef0123456789abcdef";
+    const uint32_t want = static_cast<uint32_t>(sizeof(kId) - 1);   // 32
+    const uint32_t need = want + 1;                                  // 32 + NUL
+    const uint32_t have = inOutLength ? *inOutLength : 0;
+    Log("GetModuleBuildId buf=%p len=%p have=%u", static_cast<void*>(outBuffer),
+        static_cast<void*>(inOutLength), have);
+
+    uint32_t chars = want;
+    if (have > 0 && have <= want) chars = have - 1;
+    if (outBuffer) {
+        std::memcpy(outBuffer, kId, chars);
+        outBuffer[chars] = '\0';
+    }
+    if (inOutLength) *inOutLength = need;
+
+    Log("GetModuleBuildId -> %u chars + NUL, reports %u", chars, need);
+    return kOk;
+}
+
+static uint32_t SxAcProtectLen(void*, const void* options, uint32_t* outLength) {
+    const MessageOptions* opts = static_cast<const MessageOptions*>(options);
+    if (outLength) *outLength = (opts ? opts->dataLengthBytes : 0) + 64;
+    return kOk;
+}
+
+static uint32_t SxAcProtect(void*, const MessageOptions* options, void* outBuffer, uint32_t* inOutLength) {
+    const uint32_t capacity = inOutLength ? *inOutLength : 0;
+    const uint32_t body = options ? options->dataLengthBytes : 0;
+    if (options && options->data && outBuffer && body && body <= capacity) {
+        std::memcpy(outBuffer, options->data, body);
+        if (inOutLength) *inOutLength = body;
+    }
+    return kOk;
+}
+
+static uint32_t SxAcUnprotect(void*, const UnprotectOptions* options, void* outBuffer, uint32_t* outLength, uint32_t) {
+    const uint32_t capacity = outLength ? *outLength : 0;
+    const uint32_t body = options ? options->dataLengthBytes : 0;
+    if (options && options->data && outBuffer && body) {
+        const uint32_t take = body < capacity ? body : capacity;
+        std::memcpy(outBuffer, options->data, take);
+        if (outLength) *outLength = take;
+    }
+    return kOk;
+}
+
+static uint32_t SxAcFromServer(void*, const void*) { return kOk; }
+static uint32_t SxAcFromPeer(void*, const void*) { return kOk; }
+static uint32_t SxAcRegisterPeer(void*, const void*) { Log("RegisterPeer"); return kOk; }
+static uint32_t SxAcUnregisterPeer(void*, const void*) { return kOk; }
+static uint32_t SxAcCatalog(void*, const void*) { return kOk; }
 
 // ===== slot wiring ===========================================================
 
@@ -507,6 +592,18 @@ void ResolveAll() {
         {"EOS_AntiCheatClient_RemoveNotifyPeerActionRequired", reinterpret_cast<FARPROC>(&SxAcRemovePeerAction)},
         {"EOS_AntiCheatClient_AddNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcAddPeerAuth)},
         {"EOS_AntiCheatClient_RemoveNotifyPeerAuthStatusChanged", reinterpret_cast<FARPROC>(&SxAcRemovePeerAuth)},
+        {"EOS_AntiCheatClient_BeginSession", reinterpret_cast<FARPROC>(&SxAcBegin)},
+        {"EOS_AntiCheatClient_EndSession", reinterpret_cast<FARPROC>(&SxAcEnd)},
+        {"EOS_AntiCheatClient_PollStatus", reinterpret_cast<FARPROC>(&SxAcPoll)},
+        {"EOS_AntiCheatClient_GetModuleBuildId", reinterpret_cast<FARPROC>(&SxAcBuildId)},
+        {"EOS_AntiCheatClient_GetProtectMessageOutputLength", reinterpret_cast<FARPROC>(&SxAcProtectLen)},
+        {"EOS_AntiCheatClient_ProtectMessage", reinterpret_cast<FARPROC>(&SxAcProtect)},
+        {"EOS_AntiCheatClient_UnprotectMessage", reinterpret_cast<FARPROC>(&SxAcUnprotect)},
+        {"EOS_AntiCheatClient_ReceiveMessageFromServer", reinterpret_cast<FARPROC>(&SxAcFromServer)},
+        {"EOS_AntiCheatClient_ReceiveMessageFromPeer", reinterpret_cast<FARPROC>(&SxAcFromPeer)},
+        {"EOS_AntiCheatClient_RegisterPeer", reinterpret_cast<FARPROC>(&SxAcRegisterPeer)},
+        {"EOS_AntiCheatClient_UnregisterPeer", reinterpret_cast<FARPROC>(&SxAcUnregisterPeer)},
+        {"EOS_AntiCheatClient_AddExternalIntegrityCatalog", reinterpret_cast<FARPROC>(&SxAcCatalog)},
     };
 
     for (const auto& entry : kOverrides) {
@@ -536,98 +633,18 @@ uint64_t EOS_AntiCheatClient_AddNotifyConnectionAcceptance(void*, const void*, v
     return g_notifyId;
 }
 
-void EOS_AntiCheatClient_RemoveNotifyConnectionAcceptance(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyConnectionAcceptance(%llu)", id); }
+void EOS_AntiCheatClient_RemoveNotifyConnectionAcceptance(void*, uint64_t id) {
+    Log("AntiCheatClient_RemoveNotifyConnectionAcceptance(%llu)", id);
+}
 
 uint64_t EOS_AntiCheatClient_AddNotifyConnectionRequest(void*, const void*, void*, void (*)(const void*)) {
     Log("AntiCheatClient_AddNotifyConnectionRequest -> %llu", ++g_notifyId);
     return g_notifyId;
 }
 
-void EOS_AntiCheatClient_RemoveNotifyConnectionRequest(void*, uint64_t id) { Log("AntiCheatClient_RemoveNotifyConnectionRequest(%llu)", id); }
-
-uint32_t EOS_AntiCheatClient_BeginSession(void*, const BeginSessionOptions* options) {
-    Log("AntiCheatClient_BeginSession options=%p", static_cast<const void*>(options));
-    g_attested = true;
-    if (options) Log("  mode=%d", options->mode);
-    Log("AntiCheatClient_BeginSession -> Success (attested)");
-    return kOk;
+void EOS_AntiCheatClient_RemoveNotifyConnectionRequest(void*, uint64_t id) {
+    Log("AntiCheatClient_RemoveNotifyConnectionRequest(%llu)", id);
 }
-
-uint32_t EOS_AntiCheatClient_EndSession(void*, const void*) {
-    g_attested = false;
-    Log("AntiCheatClient_EndSession -> Success");
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_PollStatus(void*, const void*, void* outStatus) {
-    if (++g_calls % 240 == 1) Log("PollStatus #%u attested=%d", g_calls, g_attested ? 1 : 0);
-    if (outStatus) *static_cast<int32_t*>(outStatus) = 0;  // EOS_ACVT_None
-    return kOk;
-}
-
-// EAC module build ids are 32 hex characters. The length is reported INCLUDING
-// the terminator, and the terminator is always written - a caller that strlen()s
-// the result would otherwise run off the end.
-uint32_t EOS_AntiCheatClient_GetModuleBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
-    static const char kId[] = "0123456789abcdef0123456789abcdef";
-    const uint32_t want = static_cast<uint32_t>(sizeof(kId) - 1);
-    const uint32_t need = want + 1;
-    const uint32_t have = inOutLength ? *inOutLength : 0;
-    Log("GetModuleBuildId buf=%p have=%u", static_cast<void*>(outBuffer), have);
-
-    uint32_t chars = want;
-    if (have && have <= want) chars = have - 1;
-    if (outBuffer) {
-        std::memcpy(outBuffer, kId, chars);
-        outBuffer[chars] = '\0';
-    }
-    if (inOutLength) *inOutLength = need;
-
-    Log("GetModuleBuildId -> wrote %u + NUL, need %u", chars, need);
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_GetProtectMessageOutputLength(void*, const void* options, uint32_t* outLength) {
-    const MessageOptions* opts = static_cast<const MessageOptions*>(options);
-    if (outLength) *outLength = (opts ? opts->dataLengthBytes : 0) + 64;
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_ProtectMessage(void*, const MessageOptions* options, void* outBuffer, uint32_t* inOutLength) {
-    const uint32_t capacity = inOutLength ? *inOutLength : 0;
-    const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body && body <= capacity) {
-        std::memcpy(outBuffer, options->data, body);
-        if (inOutLength) *inOutLength = body;
-    }
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_UnprotectMessage(void*, const UnprotectOptions* options, void* outBuffer, uint32_t* outLength, uint32_t) {
-    const uint32_t capacity = outLength ? *outLength : 0;
-    const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body) {
-        const uint32_t take = body < capacity ? body : capacity;
-        std::memcpy(outBuffer, options->data, take);
-        if (outLength) *outLength = take;
-    }
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_ReceiveMessageFromServer(void*, const void*) { return kOk; }
-
-uint32_t EOS_AntiCheatClient_ReceiveMessageFromPeer(void*, const void*) { return kOk; }
-
-uint32_t EOS_AntiCheatClient_RegisterPeer(void*, const void*) {
-    Log("RegisterPeer");
-    return kOk;
-}
-
-uint32_t EOS_AntiCheatClient_UnregisterPeer(void*, const void*) { return kOk; }
-
-uint32_t EOS_AntiCheatClient_AddExternalIntegrityCatalog(void*, const void*) { return kOk; }
-
-}  // extern "C"
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -642,7 +659,10 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         if (g_drainThread) {
             ::WaitForSingleObject(g_drainThread, 1000);
             ::CloseHandle(g_drainThread);
+            g_drainThread = nullptr;
         }
     }
     return TRUE;
+}
+
 }
