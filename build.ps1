@@ -76,7 +76,7 @@ try {
         'core\src\journal.cpp','core\src\buildhash.cpp','core\src\wire.cpp','core\src\messages.cpp',
         'core\src\pipe.cpp','core\src\discovery.cpp','core\src\status.cpp','core\src\probe.cpp',
         'core\src\setup.cpp',
-        'mem\src\process.cpp','mem\src\modules.cpp','tools\sx-core\handle.cpp'
+        'mem\src\process.cpp','mem\src\modules.cpp','features\src\scanner.cpp','tools\sx-core\handle.cpp'
     )
     $entrypoints = [ordered]@{
         'sx-core' = 'tools\sx-core\main.cpp'

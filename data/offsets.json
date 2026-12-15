@@ -1,125 +1,14 @@
-@'
 {
-  "$schema": "singularityx/offsets/v2",
-  "profile": "unity",
-  "appid": 4262460,
-  "packKey": "unbound",
-  "note": "Unity IL2CPP symbol pack. The Unreal keys in v1 (GWorld, GNames, GObjects, ProcessEvent) do not exist in this build; see docs/DECISIONS.md D-12. No entry here is a hardcoded RVA until a scan fills it - resolution is by name through the GameAssembly il2cpp API, which survives patches that move code.",
-  "resolution": {
-    "order": ["il2cpp-api", "cached-rva", "signature"],
-    "cachePolicy": "write-back",
-    "onMiss": "degrade",
-    "note": "cached-rva is consulted only when headerHash matches the running build. A mismatch demotes the entire pack to il2cpp-api plus signature and marks every entry stale."
-  },
-  "unity": {
-    "gameAssembly": "GameAssembly.dll",
-    "metadata": "ROB RUN_Data/il2cpp_data/Metadata/global-metadata.dat",
-    "il2cppExportVersion": "unknown",
-    "threadAttach": true,
-    "primitives": {
-      "bool": 1,
-      "int32": 4,
-      "float": 4,
-      "vector2": 8,
-      "vector3": 12,
-      "quaternion": 16
-    },
-    "exports": {
-      "domainGet": "il2cpp_domain_get",
-      "domainGetAssemblies": "il2cpp_domain_get_assemblies",
-      "assemblyGetImage": "il2cpp_assembly_get_image",
-      "classFromName": "il2cpp_class_from_name",
-      "classGetFieldFromName": "il2cpp_class_get_field_from_name",
-      "classGetMethodFromName": "il2cpp_class_get_method_from_name",
-      "fieldGetOffset": "il2cpp_field_get_offset",
-      "fieldStaticGetValue": "il2cpp_field_static_get_value",
-      "fieldGetValue": "il2cpp_field_get_value",
-      "gchandleGetTarget": "il2cpp_gchandle_get_target",
-      "threadAttach": "il2cpp_thread_attach",
-      "stringNew": "il2cpp_string_new"
-    }
-  },
-  "builds": {
-    "unbound": {
-      "headerHash": "",
-      "fileSize": 0,
-      "timestamp": 0,
-      "verified": false,
-      "notes": "Populated by sx-cli scan --emit-pack on first live attach. Every entry stays verified:false until two consecutive launches resolve it to the same offset.",
-      "statics": [
-        {
-          "id": "local.player",
-          "tier": "green",
-          "class": "player.controller",
-          "fields": ["Instance", "s_Instance", "LocalPlayer", "localPlayer"],
-          "verified": false
-        }
-      ],
-      "classes": [
-        {
-          "id": "player.controller",
-          "assembly": "Assembly-CSharp.dll",
-          "namespace": "",
-          "names": ["PlayerController", "PlayerMain", "LocalPlayer", "Player"],
-          "verified": false,
-          "fields": [
-            { "id": "transform", "names": ["transform", "m_Transform"], "type": "UnityEngine.Transform" },
-            { "id": "health", "names": ["health", "m_Health", "currentHealth"], "type": "float" },
-            { "id": "team", "names": ["team", "teamId", "m_Team"], "type": "int32" }
-          ]
-        },
-        {
-          "id": "loot.container",
-          "assembly": "Assembly-CSharp.dll",
-          "namespace": "",
-          "names": ["LootContainer", "Container", "StorageBox", "Lootable"],
-          "verified": false,
-          "fields": [
-            { "id": "transform", "names": ["transform", "m_Transform"], "type": "UnityEngine.Transform" },
-            { "id": "value", "names": ["value", "m_Value", "totalValue"], "type": "float" },
-            { "id": "locked", "names": ["locked", "m_Locked", "isLocked"], "type": "bool" }
-          ]
-        },
-        {
-          "id": "world.item",
-          "assembly": "Assembly-CSharp.dll",
-          "namespace": "",
-          "names": ["WorldItem", "DroppedItem", "Pickup", "ItemEntity"],
-          "verified": false,
-          "fields": [
-            { "id": "transform", "names": ["transform", "m_Transform"], "type": "UnityEngine.Transform" },
-            { "id": "itemId", "names": ["itemId", "m_ItemId", "id"], "type": "int32" }
-          ]
-        }
-      ],
-      "chains": [
-        {
-          "id": "localPlayer.position",
-          "tier": "green",
-          "steps": [
-            { "kind": "static", "ref": "local.player" },
-            { "kind": "field", "class": "player.controller", "field": "transform" },
-            { "kind": "field", "class": "unity.transform", "field": "localPosition" }
-          ]
-        },
-        {
-          "id": "localPlayer.health",
-          "tier": "green",
-          "steps": [
-            { "kind": "static", "ref": "local.player" },
-            { "kind": "field", "class": "player.controller", "field": "health" }
-          ]
-        },
-        {
-          "id": "container.position",
-          "tier": "green",
-          "steps": [
-            { "kind": "field", "class": "loot.container", "field": "transform" },
-            { "kind": "field", "class": "unity.transform", "field": "localPosition" }
-          ]
-        }
-      ]
-    }
-  }
+  "version": 3,
+  "engine": "unity-il2cpp",
+  "note": "Placeholder chains. Replace with live values from the current build before trusting output.",
+  "buildHash": "",
+  "module": "GameAssembly.dll",
+  "localChain": [0],
+  "listChain": [0],
+  "listCountOffset": 0,
+  "listStride": 8,
+  "entityChain": [0],
+  "kindOffset": 0,
+  "maxDistance": 500.0
 }
-'@ | Set-Content -Encoding utf8NoBOM data\offsets.json
