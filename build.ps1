@@ -1,4 +1,4 @@
-<#
+﻿<#
   build.ps1 ??? Singularity-X reference build driver.
 
   Why not CMake / .vcxproj: the reference image carries only an MSVC
@@ -131,7 +131,12 @@ try {
             & $ml /nologo /c "/Fo$asmObj" $asm 2>&1 |
                 ForEach-Object { if ($_ -match 'error A|fatal error') { Write-Host "  $_" } }
             if ($LASTEXITCODE -ne 0) { $failures.Add('proxy thunks'); continue }
-            & $link /nologo '/DLL' '/SUBSYSTEM:WINDOWS' "/DEF:$def" @lflags "/OUT:$dll" $obj $asmObj $sxlib @libs 2>&1 |
+            $rc = (Get-Command rc.exe -ErrorAction SilentlyContinue).Source
+            if (-not $rc) { throw 'rc.exe not found' }
+            $res = Join-Path $objDir 'proxy_version.res'
+            & $rc /nologo /fo $res (Join-Path $root 'eos\proxy\proxy.rc') 2>&1 | ForEach-Object { Write-Host "  rc: $_" }
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $res)) { $failures.Add('proxy resource'); continue }
+            & $link /nologo '/DLL' '/SUBSYSTEM:WINDOWS' "/DEF:$def" @lflags "/OUT:$dll" $obj $asmObj $res $sxlib @libs 2>&1 |
                 ForEach-Object { if ($_ -match 'error LNK|fatal error|unresolved') { Write-Host "  $_" } }
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { $failures.Add("link:$t"); continue }
             $built += $dll
@@ -166,6 +171,7 @@ finally {
     try { Stop-Transcript | Out-Null } catch { }
     Pop-Location
 }
+
 
 
 
