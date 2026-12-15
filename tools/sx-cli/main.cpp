@@ -6,13 +6,16 @@
 #include <windows.h>
 
 #include <array>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include "sx/buildhash.hpp"
 #include "sx/config.hpp"
+#include "sx/features/scanner.hpp"
 #include "sx/discovery.hpp"
 #include "sx/ipc/pipe.hpp"
 #include "sx/journal.hpp"
@@ -571,6 +574,117 @@ int StatusCommand(const std::string& sandbox) {
     return 0;
 }
 
+// Loads the build pack, runs one scan tick against the live game and prints the
+// result. Run from the repo root so data\offsets.json resolves.
+std::vector<uint32_t> ParseOffsets(const std::string& spec) {
+    std::vector<uint32_t> out;
+    size_t i = 0;
+    while (i < spec.size()) {
+        while (i < spec.size() && !std::isxdigit(static_cast<unsigned char>(spec[i]))) ++i;
+        if (i >= spec.size()) break;
+        char* end = nullptr;
+        const unsigned long value = std::strtoul(spec.c_str() + i, &end, 16);
+        out.push_back(static_cast<uint32_t>(value));
+        i = static_cast<size_t>(end - spec.c_str());
+    }
+    return out;
+}
+
+int ModulesCommand() {
+    sx::mem::GameProcess game;
+    if (auto opened = game.OpenByName(L"ROB RUN.exe"); !opened.ok()) {
+        std::fprintf(stderr, "no game: %s\n", opened.message.c_str());
+        return 5;
+    }
+    auto modules = sx::mem::SnapshotModules(game.pid(), game.borrow());
+    if (!modules.ok()) {
+        std::fprintf(stderr, "snapshot failed\n");
+        return 6;
+    }
+    for (const auto& module : modules.value()) {
+        std::printf("%016llX  %s\n", static_cast<unsigned long long>(module.base), module.name.c_str());
+    }
+    return 0;
+}
+
+// Walks a hex offset chain from the GameAssembly base, printing every hop so a
+// pack can be authored by observation instead of guesswork.
+int ChainCommand(const std::string& spec) {
+    const auto offsets = ParseOffsets(spec);
+    if (offsets.empty()) {
+        std::fprintf(stderr, "usage: sx-cli chain off1,off2,...\n");
+        return 2;
+    }
+    sx::mem::GameProcess game;
+    if (auto opened = game.OpenByName(L"ROB RUN.exe"); !opened.ok()) {
+        std::fprintf(stderr, "no game: %s\n", opened.message.c_str());
+        return 5;
+    }
+    auto modules = sx::mem::SnapshotModules(game.pid(), game.borrow());
+    if (!modules.ok()) return 6;
+    uintptr_t base = 0;
+    for (const auto& module : modules.value()) {
+        if (module.name == "GameAssembly.dll") { base = module.base; break; }
+    }
+    if (base == 0) {
+        std::fprintf(stderr, "GameAssembly.dll not loaded\n");
+        return 6;
+    }
+    std::printf("base %016llX\n", static_cast<unsigned long long>(base));
+    uintptr_t current = base;
+    for (const uint32_t offset : offsets) {
+        current += offset;
+        auto value = game.ReadObject<uintptr_t>(current);
+        if (!value.ok()) {
+            std::printf("  +0x%X -> %016llX  READ FAILED\n", offset,
+                        static_cast<unsigned long long>(current));
+            return 7;
+        }
+        std::printf("  +0x%X -> %016llX = %016llX\n", offset,
+                    static_cast<unsigned long long>(current),
+                    static_cast<unsigned long long>(value.value()));
+        current = value.value();
+        if (current == 0) {
+            std::printf("  null\n");
+            return 0;
+        }
+    }
+    return 0;
+}
+int ScanCommand() {
+    sx::mem::GameProcess game;
+    if (auto opened = game.OpenByName(L"ROB RUN.exe"); !opened.ok()) {
+        std::fprintf(stderr, "no game: %s\n", opened.message.c_str());
+        return 5;
+    }
+
+    sx::features::OffsetsPack pack;
+    std::string error;
+    if (!sx::features::LoadPack(L"data\\offsets.json", "", pack, error)) {
+        std::fprintf(stderr, "pack: %s\n", error.c_str());
+        return 6;
+    }
+
+    sx::features::Scanner scanner;
+    scanner.Attach(&game);
+    if (!scanner.Start(pack, 50)) {
+        std::fprintf(stderr, "scanner did not start\n");
+        return 7;
+    }
+    ::Sleep(400);
+    scanner.Stop();
+
+    const auto snapshot = scanner.Latest();
+    std::printf("tick %llu resolved=%d entities=%zu\n",
+                static_cast<unsigned long long>(snapshot.tick), snapshot.resolved ? 1 : 0,
+                snapshot.entities.size());
+    for (size_t i = 0; i < snapshot.entities.size() && i < 10; ++i) {
+        const auto& entity = snapshot.entities[i];
+        std::printf("  %zu  %.1f %.1f %.1f  d=%.1f  kind=%u\n", i, entity.x, entity.y, entity.z,
+                    entity.distance, entity.kind);
+    }
+    return 0;
+}
 int ShutdownCommand(const std::string& sandbox) {
     sx::PipeClient client;
     if (auto connected = client.Connect(sx::PipeName(sandbox), 3000); !connected.ok()) return 5;
@@ -595,9 +709,12 @@ int wmain(int argc, wchar_t** argv) {
     if (command == "selftest") return RunSelfTest();
     if (command == "status") return StatusCommand(sandbox);
     if (command == "shutdown") return ShutdownCommand(sandbox);
+    if (command == "scan") return ScanCommand();
+    if (command == "modules") return ModulesCommand();
+    if (command == "chain") return ChainCommand(argc > 2 ? sx::ToUtf8(argv[2]) : std::string{});
     if (command == "arm") return ArmCommand();
     if (command == "restore") return RestoreCommand();
-    std::printf("usage: sx-cli [selftest|status|shutdown|arm|restore] [--sandbox NAME]\n");
+    std::printf("usage: sx-cli [selftest|status|shutdown|arm|restore|scan|modules|chain] [--sandbox NAME]\n");
     return 2;
 }
 
