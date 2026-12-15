@@ -596,37 +596,18 @@ static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
 // EAC module build ids are 32 hex characters. have==0 means the caller did not
 // supply a length, so write the bare id and do not assume room for a terminator;
 // a non-zero length is honoured as a real limit and terminated inside it.
-static uint32_t SxAcBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
-    static char s_env[64] = "";
-    if (s_env[0] == '\0') {
-        wchar_t w[64] = L"";
-        if (::GetEnvironmentVariableW(L"SX_BUILDID", w, 64) > 0) {
-            ::WideCharToMultiByte(CP_UTF8, 0, w, -1, s_env, 64, nullptr, nullptr);
-        } else {
-            std::strcpy(s_env, "0123456789abcdef0123456789abcdef");
+static uint32_t SxAcBuildId(void*, const void*, uint32_t* outId) {
+    static bool init = false;
+    static uint32_t s_id = 0;
+    if (!init) {
+        init = true;
+        wchar_t w[32] = L"";
+        if (::GetEnvironmentVariableW(L"SX_BUILDID", w, 32) > 0) {
+            s_id = static_cast<uint32_t>(::wcstoul(w, nullptr, 0));
         }
     }
-    const char* const kId = s_env;
-    const uint32_t want = static_cast<uint32_t>(std::strlen(kId));   // 32
-    const uint32_t have = inOutLength ? *inOutLength : 0;
-    Log("GetModuleBuildId buf=%p len=%p have=%u", static_cast<void*>(outBuffer),
-        static_cast<void*>(inOutLength), have);
-
-    uint32_t wrote = 0;
-    if (outBuffer) {
-        if (have == 0) {
-            std::memcpy(outBuffer, kId, want);
-            wrote = want;
-        } else {
-            const uint32_t chars = (have > want) ? want : have - 1;
-            std::memcpy(outBuffer, kId, chars);
-            outBuffer[chars] = '\0';
-            wrote = chars + 1;
-        }
-    }
-    if (inOutLength) *inOutLength = wrote;
-
-    Log("GetModuleBuildId -> wrote %u", wrote);
+    if (outId) *outId = s_id;
+    Log("GetModuleBuildId -> %u (0x%X)", s_id, s_id);
     return kOk;
 }
 
@@ -636,24 +617,19 @@ static uint32_t SxAcProtectLen(void*, const void* options, uint32_t* outLength) 
     return kOk;
 }
 
-static uint32_t SxAcProtect(void*, const MessageOptions* options, void* outBuffer, uint32_t* inOutLength) {
-    const uint32_t capacity = inOutLength ? *inOutLength : 0;
+static uint32_t SxAcProtect(void*, const MessageOptions* options, void* outBuffer, uint32_t* outLen) {
     const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body && body <= capacity) {
-        std::memcpy(outBuffer, options->data, body);
-        if (inOutLength) *inOutLength = body;
-    }
+    if (options && options->data && outBuffer && body) std::memcpy(outBuffer, options->data, body);
+    if (outLen) *outLen = body;
+    Log("Protect body=%u", body);
     return kOk;
 }
 
-static uint32_t SxAcUnprotect(void*, const UnprotectOptions* options, void* outBuffer, uint32_t* outLength, uint32_t) {
-    const uint32_t capacity = outLength ? *outLength : 0;
+static uint32_t SxAcUnprotect(void*, const UnprotectOptions* options, void* outBuffer, uint32_t* outLen, uint32_t) {
     const uint32_t body = options ? options->dataLengthBytes : 0;
-    if (options && options->data && outBuffer && body) {
-        const uint32_t take = body < capacity ? body : capacity;
-        std::memcpy(outBuffer, options->data, take);
-        if (outLength) *outLength = take;
-    }
+    if (options && options->data && outBuffer && body) std::memcpy(outBuffer, options->data, body);
+    if (outLen) *outLen = body;
+    Log("Unprotect body=%u", body);
     return kOk;
 }
 
@@ -802,8 +778,8 @@ uint32_t EOS_AntiCheatClient_PollStatus(void* h, const void* options, void* outS
     return SxAcPoll(h, options, outStatus);
 }
 
-uint32_t EOS_AntiCheatClient_GetModuleBuildId(void* h, char* outBuffer, uint32_t* inOutLength) {
-    return SxAcBuildId(h, outBuffer, inOutLength);
+uint32_t EOS_AntiCheatClient_GetModuleBuildId(void* h, const void* options, uint32_t* outId) {
+    return SxAcBuildId(h, options, outId);
 }
 
 uint32_t EOS_AntiCheatClient_GetProtectMessageOutputLength(void* h, const void* options, uint32_t* outLength) {
@@ -877,3 +853,4 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
 }
 
 }  // extern "C"
+
