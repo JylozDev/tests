@@ -1,0 +1,15 @@
+READY \\.\pipe\singularityx.v1.live 1ea07d39-ac33-43b0-8f4f-71b5910a283a
+profile   : unity
+game      : c:/program files (x86)/steam\steamapps\common\Rob Run
+executable: c:/program files (x86)/steam\steamapps\common\Rob Run\ROB RUN.exe
+eac dir   : c:/program files (x86)/steam\steamapps\common\Rob Run\EasyAntiCheat
+eos sdk   : c:/program files (x86)/steam\steamapps\common\Rob Run\ROB RUN_Data\Plugins\x86_64\EOSSDK-Win64-Shipping.dll
+product id: 7bac88ee604f45689f68596156b03a67
+build     : e45f3984e6479aac-677432-1794429827
+  note: eac: EasyAntiCheat_EOS_Setup.exe
+  note: eac: Settings.json
+  note: eac: SplashScreen.png
+  note: profile: unity
+  note: build: e45f3984e6479aac-677432-1794429827
+starting sx-core...
+launched pid 18248 at 2026-12-15T12:15:36.433Z
