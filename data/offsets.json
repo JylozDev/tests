@@ -59,7 +59,12 @@
   "collections": { "dict_entries": "0x18", "entry_key": "0x8", "entry_value": "0x10", "entry_size": 24, "array_data": "0x20", "array_length": "0x18" },
   "primitives": { "value": "0x18", "serializer": "0x10" },
   "cinemachine": { "core_instance": "0x8", "active_brains": "0x10", "brain_cam": "0x50", "camera_fov": "0x170" },
-  "stale_static_hints": { "worldmodel": "0x81D36C8", "battlecameramodel": "0x81CB420", "worldentitiesmodel": "0x81D0710", "battlecharactermodel": "0x8196748" },
+  "statics": {
+  "worldmodel":          { "rva": "0x81D36C8", "value": "0xA0004405", "kind": "StringLiteral", "index": 9221,   "resolution": "usage" },
+  "battlecameramodel":   { "rva": "0x81CB420", "value": "0x200345AB", "kind": "TypeInfo",      "index": 210347, "resolution": "usage" },
+  "worldentitiesmodel":  { "rva": "0x81D0710", "value": null, "kind": null, "index": null, "resolution": "pending" },
+  "battlecharactermodel":{ "rva": "0x8196748", "value": null, "kind": null, "index": null, "resolution": "pending" }
+},
   "verified": {
     "root": false,
     "unity_entry": false,
