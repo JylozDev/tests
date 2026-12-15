@@ -83,6 +83,7 @@ try {
         'sx-shim' = 'shims\sx-shim\main.cpp'
         'sx-cli'  = 'tools\sx-cli\main.cpp'
         'eos-proxy' = 'eos\proxy\proxy.cpp'
+        'sx-eac-service' = 'eac\service.cpp'
     }
 
     # ---- compile core --------------------------------------------------------

@@ -44,12 +44,37 @@ std::wstring ProgramDataDir() {
 std::wstring LogPath() { return ProgramDataDir() + L"\\SingularityX\\logs\\eac-service.log"; }
 std::wstring JournalPath() { return ProgramDataDir() + L"\\SingularityX\\journal\\eac-service.journal"; }
 
+bool DirectoryExists(const std::wstring& path) {
+    const DWORD attr = ::GetFileAttributesW(path.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+// Creates the whole chain, not just the leaf.
+bool EnsureDirectory(const std::wstring& path) {
+    if (path.empty()) return false;
+    if (DirectoryExists(path)) return true;
+    const size_t slash = path.find_last_of(L'\\');
+    if (slash != std::wstring::npos && slash > 2) {
+        if (!EnsureDirectory(path.substr(0, slash))) return false;
+    }
+    if (::CreateDirectoryW(path.c_str(), nullptr)) return true;
+    return ::GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
 void Log(const wchar_t* format, ...) {
     const std::wstring path = LogPath();
+    static bool directoryReady = false;
+    if (!directoryReady) {
+        directoryReady = true;
+        const size_t slash = path.find_last_of(L'\\');
+        if (slash != std::wstring::npos) EnsureDirectory(path.substr(0, slash));
+    }
+
     HANDLE file = ::CreateFileW(path.c_str(), FILE_APPEND_DATA,
                                 FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
                                 FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
+
     wchar_t line[1024];
     SYSTEMTIME now{};
     ::GetLocalTime(&now);
@@ -69,19 +94,6 @@ void Log(const wchar_t* format, ...) {
         ::WriteFile(file, line, static_cast<DWORD>(used * sizeof(wchar_t)), &put, nullptr);
     }
     ::CloseHandle(file);
-}
-
-bool EnsureDirectory(const std::wstring& path) {
-    const DWORD attr = ::GetFileAttributesW(path.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) return true;
-    if (!::CreateDirectoryW(path.c_str(), nullptr)) {
-        const DWORD error = ::GetLastError();
-        if (error != ERROR_ALREADY_EXISTS) {
-            Log(L"!! CreateDirectory %ls failed (%lu)", path.c_str(), error);
-            return false;
-        }
-    }
-    return true;
 }
 
 // ---- journal --------------------------------------------------------------
@@ -149,9 +161,9 @@ public:
                 ::RegDeleteKeyW(HKEY_LOCAL_MACHINE, key.c_str());
                 Log(L"removed key %ls", key.c_str());
             } else if (it->rfind(L"P\t", 0) == 0) {
-                const std::wstring path2 = it->substr(2);
-                ::RemoveDirectoryW(path2.c_str());
-                Log(L"removed directory %ls", path2.c_str());
+                const std::wstring target = it->substr(2);
+                ::RemoveDirectoryW(target.c_str());
+                Log(L"removed directory %ls", target.c_str());
             }
         }
     }
@@ -203,10 +215,12 @@ bool CreateKeyJournaled(Journal& journal, const std::wstring& key) {
 }
 
 bool CreateDirectoryJournaled(Journal& journal, const std::wstring& path) {
-    const DWORD attr = ::GetFileAttributesW(path.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) return true;
+    if (DirectoryExists(path)) return true;
+    if (!EnsureDirectory(path)) {
+        Log(L"!! CreateDirectory %ls failed (%lu)", path.c_str(), ::GetLastError());
+        return false;
+    }
     journal.Path(path);
-    if (!EnsureDirectory(path)) return false;
     Log(L"created directory %ls", path.c_str());
     return true;
 }
@@ -230,24 +244,37 @@ int Install() {
     const std::wstring own = OwnPath();
     const std::wstring serviceImage = L"\"" + own + L"\" run";
 
-    SC_HANDLE manager = ::OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE);
-    if (!manager) {
-        ::wprintf(L"OpenSCManager failed (%lu)\n", ::GetLastError());
+    const std::wstring data = ProgramDataDir();
+    const std::wstring sxDir = data + L"\\SingularityX";
+    const std::wstring logsDir = sxDir + L"\\logs";
+    const std::wstring journalDir = sxDir + L"\\journal";
+    const bool hadSx = DirectoryExists(sxDir);
+    const bool hadLogs = DirectoryExists(logsDir);
+    const bool hadJournal = DirectoryExists(journalDir);
+
+    if (!EnsureDirectory(sxDir) || !EnsureDirectory(logsDir) || !EnsureDirectory(journalDir)) {
+        ::wprintf(L"cannot create %ls (%lu)\n", sxDir.c_str(), ::GetLastError());
         return 1;
     }
 
     Journal journal;
     if (!journal.OpenForAppend()) {
         ::wprintf(L"cannot open journal (%lu)\n", ::GetLastError());
-        ::CloseServiceHandle(manager);
+        return 1;
+    }
+    if (!hadSx) journal.Path(sxDir);
+    if (!hadLogs) journal.Path(logsDir);
+    if (!hadJournal) journal.Path(journalDir);
+
+    SC_HANDLE manager = ::OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE);
+    if (!manager) {
+        ::wprintf(L"OpenSCManager failed (%lu)\n", ::GetLastError());
+        journal.Close();
         return 1;
     }
 
-    const std::wstring data = ProgramDataDir();
     const std::wstring base = data + L"\\EasyAntiCheat";
     const std::wstring baseEos = data + L"\\EasyAntiCheat_EOS";
-    CreateDirectoryJournaled(journal, data + L"\\SingularityX");
-    CreateDirectoryJournaled(journal, data + L"\\SingularityX\\logs");
     CreateDirectoryJournaled(journal, base);
     CreateDirectoryJournaled(journal, base + L"\\Certificates");
     CreateDirectoryJournaled(journal, baseEos);
@@ -286,6 +313,7 @@ int Install() {
             return 0;
         }
         ::wprintf(L"CreateService failed (%lu)\n", error);
+        Log(L"!! CreateService failed (%lu)", error);
         ::CloseServiceHandle(manager);
         return 1;
     }
@@ -311,23 +339,21 @@ int Uninstall() {
         ::wprintf(L"OpenSCManager failed (%lu)\n", ::GetLastError());
         return 1;
     }
-    SC_HANDLE service = ::OpenServiceW(manager, kServiceName, SERVICE_STOP | DELETE | SERVICE_QUERY_STATUS);
-    if (!service) {
-        ::wprintf(L"OpenService failed (%lu)\n", ::GetLastError());
-        ::CloseServiceHandle(manager);
-        return 1;
-    }
-
-    SERVICE_STATUS status{};
-    if (::ControlService(service, SERVICE_CONTROL_STOP, &status)) {
-        for (int i = 0; i < 50; ++i) {
-            if (!::QueryServiceStatus(service, &status)) break;
-            if (status.dwCurrentState == SERVICE_STOPPED) break;
-            ::Sleep(100);
+    SC_HANDLE service = ::OpenServiceW(manager, kServiceName,
+                                       SERVICE_STOP | DELETE | SERVICE_QUERY_STATUS);
+    bool deleted = false;
+    if (service) {
+        SERVICE_STATUS status{};
+        if (::ControlService(service, SERVICE_CONTROL_STOP, &status)) {
+            for (int i = 0; i < 50; ++i) {
+                if (!::QueryServiceStatus(service, &status)) break;
+                if (status.dwCurrentState == SERVICE_STOPPED) break;
+                ::Sleep(100);
+            }
         }
+        deleted = ::DeleteService(service) != FALSE;
+        ::CloseServiceHandle(service);
     }
-    const bool deleted = ::DeleteService(service) != FALSE;
-    ::CloseServiceHandle(service);
     ::CloseServiceHandle(manager);
 
     Journal journal;
@@ -405,8 +431,12 @@ int RunLoop() {
 }
 
 void WINAPI ServiceMain(DWORD, LPWSTR*) {
+    Log(L"ServiceMain entered");
     g_statusHandle = ::RegisterServiceCtrlHandlerExW(kServiceName, HandlerEx, nullptr);
-    if (!g_statusHandle) return;
+    if (!g_statusHandle) {
+        Log(L"!! RegisterServiceCtrlHandlerEx failed (%lu)", ::GetLastError());
+        return;
+    }
     ReportStatus(SERVICE_START_PENDING);
     const int code = RunLoop();
     ReportStatus(SERVICE_STOPPED, 0, static_cast<DWORD>(code));
@@ -428,10 +458,10 @@ int wmain(int argc, wchar_t** argv) {
     if (command == L"uninstall") return Uninstall();
     if (command == L"status") return Status();
     if (command == L"run") {
-        SERVICE_TABLE_ENTRYW table[] = {{const_cast<LPWSTR>(kServiceName), ServiceMain}, {nullptr, nullptr}};
+        SERVICE_TABLE_ENTRYW table[] = {
+            {const_cast<LPWSTR>(kServiceName), ServiceMain}, {nullptr, nullptr}};
         if (!::StartServiceCtrlDispatcherW(table)) {
-            // Started from a console rather than the SCM: run inline.
-            Log(L"console run");
+            Log(L"console run (dispatcher failed, %lu)", ::GetLastError());
             RunLoop();
         }
         return 0;
