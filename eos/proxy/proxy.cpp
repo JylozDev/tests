@@ -7,14 +7,20 @@
 //
 // The twelve anti-cheat core calls have no thunk, so they are defined below with
 // their real names inside an extern "C" block and forward to the SxAc* bodies.
-// The whole anti-cheat family is stubbed: the real SDK dereferences the handle as
-// an interface struct, and ours is a static int, so any forwarded anti-cheat call
-// faults.
+// GetSystemConfig, GetSystemRequirementStatus, Get/SetPersistentSetting and
+// Reserved02 DO have thunks and reach the SxAc* bodies through kOverrides only -
+// defining them here as well would be a duplicate symbol.
 //
-// GetSystemConfig's out parameter is EOS_EAntiCheatCommonClientSystemConfig, a
-// flag mask where 0 means None. It is one 4-byte word, not a struct.
-// SX_SYSCONFIG overrides the mask and SX_REQSTATUS the requirement status, so
-// candidate values can be swept without rebuilding.
+// The whole anti-cheat family is stubbed because the real SDK dereferences the
+// handle as an interface struct, and ours is a static int, so any forwarded
+// anti-cheat call faults.
+//
+// Two out parameters are lone enums, not structs, and both sit at offset 0:
+//   GetSystemConfig            -> EOS_EAntiCheatCommonClientSystemConfig (flag mask)
+//   GetSystemRequirementStatus -> EOS_EAntiCheatClientSystemRequirementStatus
+// GetSystemRequirementStatus also takes a fourth argument, the caller's reason
+// buffer. The requirement status is derived from the mask so the two agree.
+// SX_SYSCONFIG overrides the mask, SX_REQSTATUS overrides the status.
 //
 // Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
 // on the game's own tick thread. A worker thread takes over only when Tick has
@@ -46,6 +52,9 @@ constexpr int32_t kApiVersion = 1;
 // TPM | SecureBoot | KernelCodeIntegrity | IOMMU | StableOSVersion |
 // StrictInjectionPolicy. What a normal Secure Boot machine with a TPM reports.
 constexpr uint32_t kSystemConfigDefault = 0x3F;
+
+constexpr uint32_t kStatusNotMet = 0;
+constexpr uint32_t kStatusFullyMet = 2;
 
 HMODULE g_orig = nullptr;
 HANDLE g_drainThread = nullptr;
@@ -106,8 +115,8 @@ void Log(const char* format, ...) {
 // First n bytes of a caller struct, so unknown layouts are visible.
 void LogHex(const char* label, const void* p, size_t n) {
     if (!p) { Log("%s <null>", label); return; }
-    if (n > 64) n = 64;
-    char out[3 * 64 + 1] = {};
+    if (n > 32) n = 32;
+    char out[3 * 32 + 1] = {};
     const uint8_t* b = static_cast<const uint8_t*>(p);
     size_t offset = 0;
     for (size_t i = 0; i < n; ++i) {
@@ -117,18 +126,20 @@ void LogHex(const char* label, const void* p, size_t n) {
     Log("%s %s", label, out);
 }
 
-// Writes through a possibly-const pointer, for probing unknown layouts.
-void WriteI32(const void* base, size_t offset, uint32_t value) {
-    if (!base) return;
-    auto* p = const_cast<uint8_t*>(static_cast<const uint8_t*>(base)) + offset;
-    *reinterpret_cast<int32_t*>(p) = static_cast<int32_t>(value);
-}
-
 uint32_t EnvInt(const wchar_t* name, uint32_t fallback) {
     wchar_t buffer[32] = L"";
     const DWORD len = ::GetEnvironmentVariableW(name, buffer, 32);
     if (len == 0 || len >= 32) return fallback;
     return static_cast<uint32_t>(::wcstoul(buffer, nullptr, 0));
+}
+
+// Copies a short message into a caller buffer of at most capacity bytes.
+void WriteReason(char* buffer, uint32_t capacity, const char* text) {
+    if (!buffer || capacity == 0) return;
+    const size_t len = std::strlen(text);
+    const size_t take = len < capacity - 1 ? len : capacity - 1;
+    std::memcpy(buffer, text, take);
+    buffer[take] = '\0';
 }
 
 void Defer(void (*fn)(const void*), void* clientData, int32_t result,
@@ -240,6 +251,11 @@ struct UserInfo {
     int32_t nicknameStatus;
 };
 struct ConnectIdToken { int32_t apiVersion; const char* productUserId; const char* jsonWebToken; };
+struct RequirementStatusOptions {
+    int32_t apiVersion;
+    uint32_t clientSystemConfig;   // one flag only
+    uint32_t outReasonLength;
+};
 
 // Three-part base64url JWTs with a real JSON header and payload, so any consumer
 // that decodes them finds structure instead of raw text.
@@ -509,17 +525,34 @@ static void SxAcRemoveIntegrity(void*, uint64_t id) {
 static uint32_t SxAcSystemConfig(void*, const void* options, void* outConfig) {
     const uint32_t mask = EnvInt(L"SX_SYSCONFIG", kSystemConfigDefault);
     Log("AntiCheatClient_GetSystemConfig out=%p mask=0x%X", outConfig, mask);
-    LogHex("  options:", options, 32);
+    LogHex("  options:", options, 24);
     if (outConfig) *static_cast<int32_t*>(outConfig) = static_cast<int32_t>(mask);
     return kOk;
 }
 
-static uint32_t SxAcRequirementStatus(void*, const void* options, void* outStatus) {
-    const uint32_t value = EnvInt(L"SX_REQSTATUS", 2);
-    Log("AntiCheatClient_GetSystemRequirementStatus out=%p value=%u",
-        static_cast<void*>(outStatus), value);
-    LogHex("  options:", options, 32);
-    WriteI32(outStatus, 4, value);
+// Options carry one ClientSystemConfig flag and the reason buffer capacity; the
+// status is a lone enum at offset 0 and the reason buffer is a fourth argument.
+// The answer is derived from the same mask GetSystemConfig reports, so a flag we
+// claim to have always comes back FullyMet.
+static uint32_t SxAcRequirementStatus(void*, const RequirementStatusOptions* options,
+                                     void* outStatus, char* outReason) {
+    const uint32_t mask = EnvInt(L"SX_SYSCONFIG", kSystemConfigDefault);
+    const uint32_t selector = options ? options->clientSystemConfig : 0;
+    const uint32_t capacity = options ? options->outReasonLength : 0;
+
+    uint32_t status = (selector == 0 || (selector & mask) != 0) ? kStatusFullyMet : kStatusNotMet;
+    const uint32_t override = EnvInt(L"SX_REQSTATUS", 0xFFFFFFFFu);
+    if (override != 0xFFFFFFFFu) status = override;
+
+    Log("AntiCheatClient_GetSystemRequirementStatus sel=0x%X cap=%u reason=%p status=%u",
+        selector, capacity, static_cast<void*>(outReason), status);
+
+    if (outStatus) *static_cast<int32_t*>(outStatus) = static_cast<int32_t>(status);
+    if (status != kStatusFullyMet) {
+        WriteReason(outReason, capacity, "not reported by the emulated anti-cheat module");
+    } else {
+        WriteReason(outReason, capacity, "");
+    }
     return kOk;
 }
 
@@ -743,6 +776,8 @@ void ResolveAll() {
 // Names the .def exports directly, because genproxy.ps1 emits no thunk for them.
 // Each wrapper is the real symbol the linker and the loader need; the body lives
 // in the namespace above so slot wiring and direct dispatch share one copy.
+// GetSystemConfig / GetSystemRequirementStatus / Get+SetPersistentSetting /
+// Reserved02 are NOT here: they already have thunks.
 // ---------------------------------------------------------------------------
 extern "C" {
 
