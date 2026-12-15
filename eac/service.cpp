@@ -75,6 +75,14 @@ void Log(const wchar_t* format, ...) {
                                 FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
 
+    // UTF-16LE without a BOM renders as spaced-out text in Get-Content.
+    LARGE_INTEGER size{};
+    if (::GetFileSizeEx(file, &size) && size.QuadPart == 0) {
+        const unsigned char bom[2] = {0xFF, 0xFE};
+        DWORD put = 0;
+        ::WriteFile(file, bom, 2, &put, nullptr);
+    }
+
     wchar_t line[1024];
     SYSTEMTIME now{};
     ::GetLocalTime(&now);

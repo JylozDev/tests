@@ -1,4 +1,4 @@
 ﻿Singularity-X build (Release)
-utc: 2026-12-15T01:10:26.9706253Z
+utc: 2026-12-15T01:20:12.5180725Z
 outputs:
-  C:\Users\Administrator\Desktop\test\test\build\bin\Release\sx-eac-service.exe
+  C:\Users\Administrator\Desktop\test\test\build\bin\Release\EOSSDK-Win64-Shipping.dll
