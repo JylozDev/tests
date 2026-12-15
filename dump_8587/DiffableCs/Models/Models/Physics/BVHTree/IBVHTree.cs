@@ -1,0 +1,39 @@
+namespace Models.Physics.BVHTree;
+
+public interface IBVHTree
+{
+
+	public BVHTreeData BuildTree(int capacity) { }
+
+	public List<BVHTreeBuildOutputItem> BuildTreeWithTopDownAlgorithm(List<BVHTreeBuildInputItem> input, int iterations, float limitLeftX, float limitRightX, float limitLeftY, float limitRightY, float limitLeftZ, float limitRightZ) { }
+
+	public int CalculateLeafsCount(BVHTreeData tree) { }
+
+	public int CalculateNodesCount(BVHTreeData tree) { }
+
+	public void ClearTree(BVHTreeData tree) { }
+
+	public int Insert(BVHTreeData tree, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, int userData = 0) { }
+
+	public bool IsOverlaps(BVHTreeData tree1, int treeId1, BVHTreeData tree2, int treeId2) { }
+
+	public bool Move(BVHTreeData tree, int id, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, float movementX, float movementY, float movementZ) { }
+
+	public void OverlapsQuery(BVHTreeData tree, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, List<Int32> result) { }
+
+	public bool RaycastCheck(BVHTreeData tree, int treeId, in Vector3 rayFrom, in Vector3 rayDirection, float rayLength) { }
+
+	public void RaycastQuery(BVHTreeData tree, float rayFromX, float rayFromY, float rayFromZ, float rayDirectionX, float rayDirectionY, float rayDirectionZ, float rayLength, List<Int32> result) { }
+
+	public void Remove(BVHTreeData tree, int id) { }
+
+	public void SetInternalNodeUnsafe(BVHTreeData tree, int id, int parent, int child1, int child2) { }
+
+	public void SetLeafNodeUnsafe(BVHTreeData tree, int id, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, int parent, int userData) { }
+
+	public void UpdateCapacityByMinNodesCount(BVHTreeData tree, int minNodesCount) { }
+
+	public void Warp(BVHTreeData tree, int id, float minX, float minY, float minZ, float maxX, float maxY, float maxZ) { }
+
+}
+

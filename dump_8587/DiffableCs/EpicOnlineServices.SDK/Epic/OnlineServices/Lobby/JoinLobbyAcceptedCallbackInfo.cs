@@ -1,0 +1,65 @@
+namespace Epic.OnlineServices.Lobby;
+
+public struct JoinLobbyAcceptedCallbackInfo : ICallbackInfo
+{
+	[CompilerGenerated]
+	private object <ClientData>k__BackingField; //Field offset: 0x0
+	[CompilerGenerated]
+	private ProductUserId <LocalUserId>k__BackingField; //Field offset: 0x8
+	[CompilerGenerated]
+	private ulong <UiEventId>k__BackingField; //Field offset: 0x10
+
+	public object ClientData
+	{
+		[CompilerGenerated]
+		[IsReadOnly]
+		 get { } //Length: 4
+		[CompilerGenerated]
+		 set { } //Length: 8
+	}
+
+	public ProductUserId LocalUserId
+	{
+		[CompilerGenerated]
+		[IsReadOnly]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 13
+	}
+
+	public ulong UiEventId
+	{
+		[CompilerGenerated]
+		[IsReadOnly]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 5
+	}
+
+	[CompilerGenerated]
+	[IsReadOnly]
+	public object get_ClientData() { }
+
+	[CompilerGenerated]
+	[IsReadOnly]
+	public ProductUserId get_LocalUserId() { }
+
+	[CompilerGenerated]
+	[IsReadOnly]
+	public ulong get_UiEventId() { }
+
+	public override object GetClientData() { }
+
+	public override Nullable<Result> GetResultCode() { }
+
+	[CompilerGenerated]
+	public void set_ClientData(object value) { }
+
+	[CompilerGenerated]
+	public void set_LocalUserId(ProductUserId value) { }
+
+	[CompilerGenerated]
+	public void set_UiEventId(ulong value) { }
+
+}
+

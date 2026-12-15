@@ -1,0 +1,14 @@
+namespace Models.References.Trigger;
+
+[Extension]
+public static class TriggerConditionDescriptionKinematicObjectsControllerInTransitionToStateBinarySerializer
+{
+
+	[Extension]
+	public static bool TryReadTriggerConditionDescriptionKinematicObjectsControllerInTransitionToState(IBinaryReadStream stream0, ReadOnlyEnum<KinematicObjectMovementStateDescription> KinematicObjectMovementStateDescriptionEnum, out KinematicObjectsControllerInTransitionToState value0) { }
+
+	[Extension]
+	public static void WriteTriggerConditionDescriptionKinematicObjectsControllerInTransitionToState(IBinaryWriteStream stream0, KinematicObjectsControllerInTransitionToState value) { }
+
+}
+

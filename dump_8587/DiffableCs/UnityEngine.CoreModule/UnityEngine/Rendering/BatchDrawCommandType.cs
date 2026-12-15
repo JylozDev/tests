@@ -1,0 +1,10 @@
+namespace UnityEngine.Rendering;
+
+public enum BatchDrawCommandType : int
+{
+	Direct = 0,
+	Indirect = 1,
+	Procedural = 2,
+	ProceduralIndirect = 3,
+}
+

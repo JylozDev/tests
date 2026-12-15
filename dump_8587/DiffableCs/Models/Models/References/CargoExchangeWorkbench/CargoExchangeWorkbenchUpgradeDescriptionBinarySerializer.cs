@@ -1,0 +1,14 @@
+namespace Models.References.CargoExchangeWorkbench;
+
+[Extension]
+public static class CargoExchangeWorkbenchUpgradeDescriptionBinarySerializer
+{
+
+	[Extension]
+	public static bool TryReadCargoExchangeWorkbenchUpgradeDescription(IBinaryReadStream stream0, ReadOnlyEnum<CargoExchangeWorkbenchAdditionalSlotUpgradeDescription> CargoExchangeWorkbenchAdditionalSlotUpgradeDescriptionEnum, ReadOnlyEnum<CargoExchangeWorkbenchSpeedupUpgradeDescription> CargoExchangeWorkbenchSpeedupUpgradeDescriptionEnum, out CargoExchangeWorkbenchUpgradeDescription value0) { }
+
+	[Extension]
+	public static void WriteCargoExchangeWorkbenchUpgradeDescription(IBinaryWriteStream stream0, CargoExchangeWorkbenchUpgradeDescription value) { }
+
+}
+

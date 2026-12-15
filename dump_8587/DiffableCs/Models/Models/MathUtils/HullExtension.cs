@@ -1,0 +1,43 @@
+namespace Models.MathUtils;
+
+public static class HullExtension
+{
+
+	public static void BuildPolygonFromFace(in HullShapeData hull, int faceIndex, out int vertexCount, in Span<float3>& vertices, out PlaneData plane) { }
+
+	public static void CollectFaceEdgesWithoutTwins(in HullShapeData hull, int faceIndex, ref NativeHashSet<Int32>& edges) { }
+
+	public static float DistanceOnMinkowskiFace(in float3 position1, in float3 edge1Point, in float3 edge1, in float3 edge2Point, in float3 edge2) { }
+
+	public static float DistanceOnMinkowskiFace(in Vector3 position1, in Vector3 edge1Point, in Vector3 edge1, in Vector3 edge2Point, in Vector3 edge2) { }
+
+	public static int FindMostAntiParallelFaceIndex(int faceCount, in NativeArray<PlaneData>& planes, in float3 direction) { }
+
+	public static float3 GetFaceLocalCentroid(in HullShapeData hull, int faceIndex) { }
+
+	public static float3 GetLocalSupportVertex(int hullVertexCount, in NativeArray<float3>& hullVertices, in float3 localDirection) { }
+
+	public static Vector3 GetLocalSupportVertex(int hullVertexCount, in Span<Vector3>& hullVertices, in Vector3 localDirection) { }
+
+	public static int GetLocalSupportVertexIndex(int hullVertexCount, in NativeArray<float3>& hullVertices, in float3 localDirection) { }
+
+	public static int GetLocalSupportVertexIndex(int hullVertexCount, in Span<Vector3>& hullVertices, in Vector3 localDirection) { }
+
+	public static bool IsMinkowskiFace(in Vector3 a, in Vector3 b, in Vector3 c, in Vector3 d) { }
+
+	public static bool IsMinkowskiFace(in Vector3 a, in Vector3 b, in Vector3 c, in Vector3 d, in Vector3 BxA, in Vector3 DxC) { }
+
+	public static bool IsMinkowskiFace(in float3 a, in float3 b, in float3 c, in float3 d) { }
+
+	public static bool IsMinkowskiFace(in float3 a, in float3 b, in float3 c, in float3 d, in float3 BxA, in float3 DxC) { }
+
+	public static Vector2 ProjectOnLocalAxis(int hullVertexCount, in ReadOnlySpan<Vector3>& hullVertices, in Vector3 localAxis) { }
+
+	public static float2 ProjectOnLocalAxis(int hullVertexCount, in ReadOnlySpan<float3>& hullVertices, in float3 localAxis) { }
+
+	public static Vector2 ProjectOnWorldAxis(in Span<Single>& transformMatrix, int hullVertexCount, in Span<Vector3>& hullVertices, in Vector3 worldAxis) { }
+
+	public static float2 ProjectOnWorldAxis(in float4x4 transformMatrix, int hullVertexCount, in NativeArray<float3>& hullVertices, in float3 worldAxis) { }
+
+}
+

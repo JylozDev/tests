@@ -1,0 +1,10 @@
+namespace Models.Replication.NetworkPacketHeader;
+
+public static class UserNetworkPacketHeader
+{
+	public const byte Whole = 0; //Field offset: 0x0
+	public const byte Diff = 1; //Field offset: 0x0
+	public const byte MaxValue = 1; //Field offset: 0x0
+
+}
+

@@ -1,14 +1,15 @@
 {
-  "version": 3,
-  "engine": "unity-il2cpp",
-  "note": "Placeholder chains. Replace with live values from the current build before trusting output.",
-  "buildHash": "",
-  "module": "GameAssembly.dll",
-  "localChain": [0],
-  "listChain": [0],
-  "listCountOffset": 0,
-  "listStride": 8,
-  "entityChain": [0],
-  "kindOffset": 0,
-  "maxDistance": 500.0
+  "build": "8587B1E5D74321C855305D3ED38529B857E18C27912859C5D4FFC6BD349C8F7E",
+  "unity": "6000.3.29f1",
+  "metadataVersion": 39,
+  "verified": false,
+  "statics": { "worldModel": "0x81D36C8", "battleCamera": "0x81CB420" },
+  "worldChain": ["0x38", "0x18"],
+  "dictionary": { "entries": "0x18", "count": "0x20", "data": "0x20", "stride": "0x18", "value": "0x10" },
+  "entity": { "privateModel": "0x10", "id": "0x38", "transform": "0x58" },
+  "position": ["0x10", "0x14", "0x18"],
+  "rotation": ["0x1C", "0x20", "0x24"],
+  "health": { "short": ["0x10", "0x1B0", "0x10", "0x18"], "long": ["0x40", "0x28", "0x38", "0x18"], "max": "0x20", "dead": "0x18" },
+  "camera": { "position": "0x10", "orientation": "0x1C" },
+  "pending": ["statics unverified", "primitive _value inferred 0x18, calibrate at runtime"]
 }

@@ -1,0 +1,9 @@
+namespace Game.Battle.SettlementBuilder.CargoOpenWorkbench;
+
+public class CargoOpenWorkbenchAdditionalSlotUpgradeViewDescriptions : ViewDescriptions<CargoOpenWorkbenchAdditionalSlotUpgradeDescription, CargoOpenWorkbenchAdditionalSlotUpgradeViewDescription>
+{
+
+	public CargoOpenWorkbenchAdditionalSlotUpgradeViewDescriptions() { }
+
+}
+

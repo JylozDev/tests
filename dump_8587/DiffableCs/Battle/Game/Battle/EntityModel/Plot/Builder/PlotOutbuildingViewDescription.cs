@@ -1,0 +1,106 @@
+namespace Game.Battle.EntityModel.Plot.Builder;
+
+public class PlotOutbuildingViewDescription : IIdentified, ISerializationCallbackReceiver, ILoadedContentScope
+{
+	[CompilerGenerated]
+	[SerializeField]
+	private IdentifiedProperty<OutbuildingDescription> <Identified>k__BackingField; //Field offset: 0x10
+	[SerializeField]
+	private AssetReference _view; //Field offset: 0x18
+	[SerializeField]
+	private AssetReference _mapView; //Field offset: 0x20
+	[CompilerGenerated]
+	private LoadedComponentContent<PlotOutbuildingView> <View>k__BackingField; //Field offset: 0x28
+	[CompilerGenerated]
+	private LoadedComponentContent<Renderer> <MapView>k__BackingField; //Field offset: 0x30
+	[CompilerGenerated]
+	[SerializeField]
+	private LocalizedString <Name>k__BackingField; //Field offset: 0x38
+	[CompilerGenerated]
+	private ILoadedContent[] <Content>k__BackingField; //Field offset: 0x40
+
+	public private override ILoadedContent[] Content
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public override string Id
+	{
+		 get { } //Length: 61
+	}
+
+	public private IdentifiedProperty<OutbuildingDescription> Identified
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private LoadedComponentContent<Renderer> MapView
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private LocalizedString Name
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private LoadedComponentContent<PlotOutbuildingView> View
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public PlotOutbuildingViewDescription() { }
+
+	[CompilerGenerated]
+	public override ILoadedContent[] get_Content() { }
+
+	public override string get_Id() { }
+
+	[CompilerGenerated]
+	public IdentifiedProperty<OutbuildingDescription> get_Identified() { }
+
+	[CompilerGenerated]
+	public LoadedComponentContent<Renderer> get_MapView() { }
+
+	[CompilerGenerated]
+	public LocalizedString get_Name() { }
+
+	[CompilerGenerated]
+	public LoadedComponentContent<PlotOutbuildingView> get_View() { }
+
+	[CompilerGenerated]
+	private void set_Content(ILoadedContent[] value) { }
+
+	[CompilerGenerated]
+	private void set_Identified(IdentifiedProperty<OutbuildingDescription> value) { }
+
+	[CompilerGenerated]
+	private void set_MapView(LoadedComponentContent<Renderer> value) { }
+
+	[CompilerGenerated]
+	private void set_Name(LocalizedString value) { }
+
+	[CompilerGenerated]
+	private void set_View(LoadedComponentContent<PlotOutbuildingView> value) { }
+
+	private override void UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize() { }
+
+	private override void UnityEngine.ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+}
+

@@ -1,0 +1,11 @@
+namespace UnityEngine.Rendering.UnifiedRayTracing;
+
+[Flags]
+public enum BuildFlags : int
+{
+	None = 0,
+	PreferFastTrace = 1,
+	PreferFastBuild = 2,
+	MinimizeMemory = 4,
+}
+

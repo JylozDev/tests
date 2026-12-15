@@ -1,0 +1,22 @@
+namespace System.Security.Cryptography;
+
+[ComVisible(True)]
+public abstract class RandomNumberGenerator : IDisposable
+{
+
+	protected RandomNumberGenerator() { }
+
+	public static RandomNumberGenerator Create() { }
+
+	public override void Dispose() { }
+
+	protected override void Dispose(bool disposing) { }
+
+	public abstract void GetBytes(Byte[] data) { }
+
+	public override void GetBytes(Byte[] data, int offset, int count) { }
+
+	public override void GetNonZeroBytes(Byte[] data) { }
+
+}
+

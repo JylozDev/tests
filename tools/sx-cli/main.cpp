@@ -651,6 +651,42 @@ int ChainCommand(const std::string& spec) {
     }
     return 0;
 }
+// Walks pointer-sized slots across a module range and reports those that resolve
+// to readable memory - candidate class statics for chain authoring.
+int SweepCommand(const std::string& startSpec, const std::string& lengthSpec) {
+    const uint32_t start = static_cast<uint32_t>(std::strtoul(startSpec.c_str(), nullptr, 16));
+    const uint32_t length = static_cast<uint32_t>(std::strtoul(lengthSpec.c_str(), nullptr, 16));
+    if (length == 0) {
+        std::fprintf(stderr, "usage: sx-cli sweep <hexOffset> <hexLength>\n");
+        return 2;
+    }
+    sx::mem::GameProcess game;
+    if (auto opened = game.OpenByName(L"ROB RUN.exe"); !opened.ok()) {
+        std::fprintf(stderr, "no game: %s\n", opened.message.c_str());
+        return 5;
+    }
+    auto modules = sx::mem::SnapshotModules(game.pid(), game.borrow());
+    if (!modules.ok()) return 6;
+    uintptr_t base = 0;
+    for (const auto& module : modules.value()) {
+        if (module.name == "GameAssembly.dll") { base = module.base; break; }
+    }
+    if (base == 0) { std::fprintf(stderr, "GameAssembly.dll not loaded\n"); return 6; }
+
+    size_t hits = 0;
+    for (uint32_t offset = start; offset < start + length; offset += 8) {
+        auto slot = game.ReadObject<uintptr_t>(base + offset);
+        if (!slot.ok() || slot.value() < 0x10000) continue;
+        auto probe = game.Read(slot.value(), 8);
+        if (!probe.ok() || probe.value().size() < 8) continue;
+        std::printf("%08X  %016llX  ", offset, static_cast<unsigned long long>(slot.value()));
+        for (size_t i = 0; i < 8; ++i) std::printf("%02X ", probe.value()[i]);
+        std::printf("\n");
+        if (++hits >= 300) { std::printf("... truncated\n"); break; }
+    }
+    std::printf("%zu candidates\n", hits);
+    return 0;
+}
 int ScanCommand() {
     sx::mem::GameProcess game;
     if (auto opened = game.OpenByName(L"ROB RUN.exe"); !opened.ok()) {
@@ -712,9 +748,10 @@ int wmain(int argc, wchar_t** argv) {
     if (command == "scan") return ScanCommand();
     if (command == "modules") return ModulesCommand();
     if (command == "chain") return ChainCommand(argc > 2 ? sx::ToUtf8(argv[2]) : std::string{});
+    if (command == "sweep") return SweepCommand(argc > 2 ? sx::ToUtf8(argv[2]) : std::string{}, argc > 3 ? sx::ToUtf8(argv[3]) : std::string{});
     if (command == "arm") return ArmCommand();
     if (command == "restore") return RestoreCommand();
-    std::printf("usage: sx-cli [selftest|status|shutdown|arm|restore|scan|modules|chain] [--sandbox NAME]\n");
+    std::printf("usage: sx-cli [selftest|status|shutdown|arm|restore|scan|modules|chain|sweep] [--sandbox NAME]\n");
     return 2;
 }
 

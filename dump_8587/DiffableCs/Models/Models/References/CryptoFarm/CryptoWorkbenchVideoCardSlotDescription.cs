@@ -1,0 +1,9 @@
+namespace Models.References.CryptoFarm;
+
+public class CryptoWorkbenchVideoCardSlotDescription : MyEnumItem
+{
+
+	public CryptoWorkbenchVideoCardSlotDescription(string id, int index) { }
+
+}
+

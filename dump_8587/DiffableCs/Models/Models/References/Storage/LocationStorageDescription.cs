@@ -1,0 +1,203 @@
+namespace Models.References.Storage;
+
+public class LocationStorageDescription : IEquatable<LocationStorageDescription>
+{
+	[CompilerGenerated]
+	private readonly StorageEntityIds <EntityIds>k__BackingField; //Field offset: 0x10
+	[CompilerGenerated]
+	private readonly StorageDescription <Description>k__BackingField; //Field offset: 0x18
+	[CompilerGenerated]
+	private readonly InteractDescription <InteractDescription>k__BackingField; //Field offset: 0x20
+	[CompilerGenerated]
+	private readonly Vector3 <InteractPoint>k__BackingField; //Field offset: 0x28
+	[CompilerGenerated]
+	private readonly Vector3 <Position>k__BackingField; //Field offset: 0x34
+	[CompilerGenerated]
+	private readonly Quaternion <Orientation>k__BackingField; //Field offset: 0x40
+	[CompilerGenerated]
+	private readonly Vector3 <LootSpawnPosition>k__BackingField; //Field offset: 0x50
+	[CompilerGenerated]
+	private readonly IReadOnlyList<OBB> <Obbs>k__BackingField; //Field offset: 0x60
+	[CompilerGenerated]
+	private readonly AABB <Aabb>k__BackingField; //Field offset: 0x68
+
+	public AABB Aabb
+	{
+		[CompilerGenerated]
+		 get { } //Length: 21
+		[CompilerGenerated]
+		 set { } //Length: 18
+	}
+
+	public StorageDescription Description
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 13
+	}
+
+	public StorageEntityIds EntityIds
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 13
+	}
+
+	[CompilerGenerated]
+	[Nullable(1)]
+	protected override Type EqualityContract
+	{
+		[CompilerGenerated]
+		[NullableContext(1)]
+		 get { } //Length: 77
+	}
+
+	public InteractDescription InteractDescription
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 13
+	}
+
+	public Vector3 InteractPoint
+	{
+		[CompilerGenerated]
+		 get { } //Length: 19
+		[CompilerGenerated]
+		 set { } //Length: 16
+	}
+
+	public Vector3 LootSpawnPosition
+	{
+		[CompilerGenerated]
+		 get { } //Length: 19
+		[CompilerGenerated]
+		 set { } //Length: 16
+	}
+
+	public IReadOnlyList<OBB> Obbs
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		 set { } //Length: 13
+	}
+
+	public Quaternion Orientation
+	{
+		[CompilerGenerated]
+		 get { } //Length: 11
+		[CompilerGenerated]
+		 set { } //Length: 8
+	}
+
+	public Vector3 Position
+	{
+		[CompilerGenerated]
+		 get { } //Length: 19
+		[CompilerGenerated]
+		 set { } //Length: 16
+	}
+
+	public LocationStorageDescription(StorageEntityIds EntityIds, StorageDescription Description, InteractDescription InteractDescription, Vector3 InteractPoint, Vector3 Position, Quaternion Orientation, Vector3 LootSpawnPosition, IReadOnlyList<OBB> Obbs, AABB Aabb) { }
+
+	[CompilerGenerated]
+	protected LocationStorageDescription(LocationStorageDescription original) { }
+
+	[CompilerGenerated]
+	[NullableContext(1)]
+	public override LocationStorageDescription <Clone>$() { }
+
+	[CompilerGenerated]
+	public void Deconstruct(out StorageEntityIds EntityIds, out StorageDescription Description, out InteractDescription InteractDescription, out Vector3 InteractPoint, out Vector3 Position, out Quaternion Orientation, out Vector3 LootSpawnPosition, out IReadOnlyList<OBB>& Obbs, out AABB Aabb) { }
+
+	[CompilerGenerated]
+	[NullableContext(2)]
+	public override bool Equals(LocationStorageDescription other) { }
+
+	[CompilerGenerated]
+	[NullableContext(2)]
+	public virtual bool Equals(object obj) { }
+
+	[CompilerGenerated]
+	public AABB get_Aabb() { }
+
+	[CompilerGenerated]
+	public StorageDescription get_Description() { }
+
+	[CompilerGenerated]
+	public StorageEntityIds get_EntityIds() { }
+
+	[CompilerGenerated]
+	[NullableContext(1)]
+	protected override Type get_EqualityContract() { }
+
+	[CompilerGenerated]
+	public InteractDescription get_InteractDescription() { }
+
+	[CompilerGenerated]
+	public Vector3 get_InteractPoint() { }
+
+	[CompilerGenerated]
+	public Vector3 get_LootSpawnPosition() { }
+
+	[CompilerGenerated]
+	public IReadOnlyList<OBB> get_Obbs() { }
+
+	[CompilerGenerated]
+	public Quaternion get_Orientation() { }
+
+	[CompilerGenerated]
+	public Vector3 get_Position() { }
+
+	[CompilerGenerated]
+	public virtual int GetHashCode() { }
+
+	[CompilerGenerated]
+	[NullableContext(2)]
+	public static bool op_Equality(LocationStorageDescription left, LocationStorageDescription right) { }
+
+	[CompilerGenerated]
+	[NullableContext(2)]
+	public static bool op_Inequality(LocationStorageDescription left, LocationStorageDescription right) { }
+
+	[CompilerGenerated]
+	[NullableContext(1)]
+	protected override bool PrintMembers(StringBuilder builder) { }
+
+	[CompilerGenerated]
+	public void set_Aabb(AABB value) { }
+
+	[CompilerGenerated]
+	public void set_Description(StorageDescription value) { }
+
+	[CompilerGenerated]
+	public void set_EntityIds(StorageEntityIds value) { }
+
+	[CompilerGenerated]
+	public void set_InteractDescription(InteractDescription value) { }
+
+	[CompilerGenerated]
+	public void set_InteractPoint(Vector3 value) { }
+
+	[CompilerGenerated]
+	public void set_LootSpawnPosition(Vector3 value) { }
+
+	[CompilerGenerated]
+	public void set_Obbs(IReadOnlyList<OBB> value) { }
+
+	[CompilerGenerated]
+	public void set_Orientation(Quaternion value) { }
+
+	[CompilerGenerated]
+	public void set_Position(Vector3 value) { }
+
+	[CompilerGenerated]
+	[NullableContext(1)]
+	public virtual string ToString() { }
+
+}
+

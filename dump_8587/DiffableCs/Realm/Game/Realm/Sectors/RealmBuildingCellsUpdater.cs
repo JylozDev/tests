@@ -1,0 +1,11 @@
+namespace Game.Realm.Sectors;
+
+public class RealmBuildingCellsUpdater : IUpdater
+{
+
+	public RealmBuildingCellsUpdater(RealmGridView realmGridView, RealmScreenContent content) { }
+
+	public override void Update() { }
+
+}
+

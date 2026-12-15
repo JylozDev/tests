@@ -1,0 +1,9 @@
+namespace Game.Battle.SettlementBuilder.CargoProductionWorkbench;
+
+public class CargoProductionWorkbenchResultWeightsUpgradeSlotTypeViewDescriptions : ViewDescriptions<CargoProductionWorkbenchResultWeightsUpgradeSlotTypeDescription, CargoProductionWorkbenchResultWeightsUpgradeSlotTypeViewDescription>
+{
+
+	public CargoProductionWorkbenchResultWeightsUpgradeSlotTypeViewDescriptions() { }
+
+}
+

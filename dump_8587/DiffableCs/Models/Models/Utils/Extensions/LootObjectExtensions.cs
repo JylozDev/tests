@@ -1,0 +1,9 @@
+namespace Models.Utils.Extensions;
+
+public static class LootObjectExtensions
+{
+
+	public static bool TryGetTakeTime(WorldEntitiesModel worldEntitiesModel, int lootObjectEntityId, out long time) { }
+
+}
+

@@ -1,0 +1,174 @@
+namespace Game.Battle.Equipment.UsableItem;
+
+public class UsableItemViewDescription : IIdentified, ISerializationCallbackReceiver
+{
+	[CompilerGenerated]
+	[SerializeField]
+	private IdentifiedProperty<UsableItemDescription> <Identified>k__BackingField; //Field offset: 0x10
+	[SerializeField]
+	private AssetReference _usableItem3p; //Field offset: 0x18
+	[CompilerGenerated]
+	[SerializeField]
+	private Switch <ItemTypeSwitch>k__BackingField; //Field offset: 0x20
+	[CompilerGenerated]
+	[SerializeField]
+	private PoseIK <FingerAndItemPoseMan>k__BackingField; //Field offset: 0x28
+	[CompilerGenerated]
+	[SerializeField]
+	private PoseIK <FingerAndItemPoseWoman>k__BackingField; //Field offset: 0x30
+	[CompilerGenerated]
+	[SerializeField]
+	private bool <CharacterSetsPoseCloseToGroundOnUse>k__BackingField; //Field offset: 0x38
+	[CompilerGenerated]
+	[SerializeField]
+	private Vector3 <DroppedItemPositionRootSpace>k__BackingField; //Field offset: 0x3C
+	[CompilerGenerated]
+	[SerializeField]
+	private Vector3 <DroppedItemRotationRootSpace>k__BackingField; //Field offset: 0x48
+	[CompilerGenerated]
+	[SerializeField]
+	private bool <HasAfakSupplies>k__BackingField; //Field offset: 0x54
+	[CompilerGenerated]
+	private LoadedComponentContent<CharacterUsableItemView> <UsableItem3P>k__BackingField; //Field offset: 0x58
+
+	public private bool CharacterSetsPoseCloseToGroundOnUse
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 4
+	}
+
+	public private Vector3 DroppedItemPositionRootSpace
+	{
+		[CompilerGenerated]
+		 get { } //Length: 19
+		[CompilerGenerated]
+		private set { } //Length: 16
+	}
+
+	public private Vector3 DroppedItemRotationRootSpace
+	{
+		[CompilerGenerated]
+		 get { } //Length: 19
+		[CompilerGenerated]
+		private set { } //Length: 16
+	}
+
+	public private PoseIK FingerAndItemPoseMan
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private PoseIK FingerAndItemPoseWoman
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private bool HasAfakSupplies
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 4
+	}
+
+	public override string Id
+	{
+		 get { } //Length: 61
+	}
+
+	public private IdentifiedProperty<UsableItemDescription> Identified
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private Switch ItemTypeSwitch
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public private LoadedComponentContent<CharacterUsableItemView> UsableItem3P
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+		[CompilerGenerated]
+		private set { } //Length: 13
+	}
+
+	public UsableItemViewDescription() { }
+
+	[CompilerGenerated]
+	public bool get_CharacterSetsPoseCloseToGroundOnUse() { }
+
+	[CompilerGenerated]
+	public Vector3 get_DroppedItemPositionRootSpace() { }
+
+	[CompilerGenerated]
+	public Vector3 get_DroppedItemRotationRootSpace() { }
+
+	[CompilerGenerated]
+	public PoseIK get_FingerAndItemPoseMan() { }
+
+	[CompilerGenerated]
+	public PoseIK get_FingerAndItemPoseWoman() { }
+
+	[CompilerGenerated]
+	public bool get_HasAfakSupplies() { }
+
+	public override string get_Id() { }
+
+	[CompilerGenerated]
+	public IdentifiedProperty<UsableItemDescription> get_Identified() { }
+
+	[CompilerGenerated]
+	public Switch get_ItemTypeSwitch() { }
+
+	[CompilerGenerated]
+	public LoadedComponentContent<CharacterUsableItemView> get_UsableItem3P() { }
+
+	[CompilerGenerated]
+	private void set_CharacterSetsPoseCloseToGroundOnUse(bool value) { }
+
+	[CompilerGenerated]
+	private void set_DroppedItemPositionRootSpace(Vector3 value) { }
+
+	[CompilerGenerated]
+	private void set_DroppedItemRotationRootSpace(Vector3 value) { }
+
+	[CompilerGenerated]
+	private void set_FingerAndItemPoseMan(PoseIK value) { }
+
+	[CompilerGenerated]
+	private void set_FingerAndItemPoseWoman(PoseIK value) { }
+
+	[CompilerGenerated]
+	private void set_HasAfakSupplies(bool value) { }
+
+	[CompilerGenerated]
+	private void set_Identified(IdentifiedProperty<UsableItemDescription> value) { }
+
+	[CompilerGenerated]
+	private void set_ItemTypeSwitch(Switch value) { }
+
+	[CompilerGenerated]
+	private void set_UsableItem3P(LoadedComponentContent<CharacterUsableItemView> value) { }
+
+	private override void UnityEngine.ISerializationCallbackReceiver.OnAfterDeserialize() { }
+
+	private override void UnityEngine.ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+}
+

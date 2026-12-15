@@ -1,0 +1,14 @@
+namespace Models.References.CargoProductionWorkbench;
+
+[Extension]
+public static class CargoProductionWorkbenchResultWeightsUpgradeSlotDescriptionBinarySerializer
+{
+
+	[Extension]
+	public static bool TryReadCargoProductionWorkbenchResultWeightsUpgradeSlotDescription(IBinaryReadStream stream0, ReadOnlyEnum<CargoProductionWorkbenchResultWeightsUpgradeSlotTypeDescription> CargoProductionWorkbenchResultWeightsUpgradeSlotTypeDescriptionEnum, out CargoProductionWorkbenchResultWeightsUpgradeSlotDescription value0) { }
+
+	[Extension]
+	public static void WriteCargoProductionWorkbenchResultWeightsUpgradeSlotDescription(IBinaryWriteStream stream0, CargoProductionWorkbenchResultWeightsUpgradeSlotDescription value) { }
+
+}
+

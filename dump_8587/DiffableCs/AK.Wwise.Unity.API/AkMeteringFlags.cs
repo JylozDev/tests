@@ -1,0 +1,13 @@
+//Type is in global namespace
+
+public enum AkMeteringFlags : int
+{
+	AK_NoMetering = 0,
+	AK_EnableBusMeter_Peak = 1,
+	AK_EnableBusMeter_TruePeak = 2,
+	AK_EnableBusMeter_RMS = 4,
+	AK_EnableBusMeter_KPower = 16,
+	AK_EnableBusMeter_3DMeter = 32,
+	AK_EnableBusMeter_Last = 33,
+}
+

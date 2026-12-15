@@ -1,0 +1,14 @@
+namespace Models.References.Car;
+
+[Extension]
+public static class CarDescriptionBinarySerializer
+{
+
+	[Extension]
+	public static bool TryReadCarDescription(IBinaryReadStream stream0, ReadOnlyEnum<CarBonnetToTrunkCollisionDescription> CarBonnetToTrunkCollisionDescriptionEnum, ReadOnlyEnum<CarBurnoutDescription> CarBurnoutDescriptionEnum, ReadOnlyEnum<CarHandlingDescription> CarHandlingDescriptionEnum, ReadOnlyEnum<CarInteractionPointsDescription> CarInteractionPointsDescriptionEnum, ReadOnlyEnum<CarPhysicsDescription> CarPhysicsDescriptionEnum, ReadOnlyEnum<CarPhysicsDragDescription> CarPhysicsDragDescriptionEnum, ReadOnlyEnum<CarSlotDescription> CarSlotDescriptionEnum, ReadOnlyEnum<CarSteeringDescription> CarSteeringDescriptionEnum, ReadOnlyEnum<CarTireFrictionDescription> CarTireFrictionDescriptionEnum, ReadOnlyEnum<CarTransmissionDescription> CarTransmissionDescriptionEnum, ReadOnlyEnum<CarUpgradesDescription> CarUpgradesDescriptionEnum, ReadOnlyEnum<CarWheelsBaseDescription> CarWheelsBaseDescriptionEnum, ReadOnlyEnum<PoliceCarTrunkDescription> PoliceCarTrunkDescriptionEnum, ReadOnlyEnum<VehicleCollidersDescription> VehicleCollidersDescriptionEnum, ReadOnlyEnum<VehicleDrownPointsDescription> VehicleDrownPointsDescriptionEnum, ReadOnlyEnum<VehicleEngineDescription> VehicleEngineDescriptionEnum, ReadOnlyEnum<VehicleInteractDescription> VehicleInteractDescriptionEnum, ReadOnlyEnum<VehicleSeatsDescription> VehicleSeatsDescriptionEnum, ReadOnlyEnum<VehicleSuspensionDescription> VehicleSuspensionDescriptionEnum, out CarDescription value0) { }
+
+	[Extension]
+	public static void WriteCarDescription(IBinaryWriteStream stream0, CarDescription value) { }
+
+}
+

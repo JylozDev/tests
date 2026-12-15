@@ -1,0 +1,25 @@
+namespace System.Diagnostics.CodeAnalysis;
+
+[AttributeUsage(192, Inherited = False, AllowMultiple = True)]
+[Nullable(0)]
+[NullableContext(1)]
+public sealed class MemberNotNullAttribute : Attribute
+{
+	[CompilerGenerated]
+	private readonly String[] <Members>k__BackingField; //Field offset: 0x10
+
+	public String[] Members
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+	}
+
+	public MemberNotNullAttribute(string member) { }
+
+	public MemberNotNullAttribute(String[] members) { }
+
+	[CompilerGenerated]
+	public String[] get_Members() { }
+
+}
+

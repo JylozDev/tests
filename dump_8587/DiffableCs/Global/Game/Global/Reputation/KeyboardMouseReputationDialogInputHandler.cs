@@ -1,0 +1,9 @@
+namespace Game.Global.Reputation;
+
+public class KeyboardMouseReputationDialogInputHandler : ReputationDialogInputHandler
+{
+
+	public KeyboardMouseReputationDialogInputHandler(GlobalModel globalModel, ReputationViewModel reputationViewModel, ReputationDialogModel dialogModel, ReputationSceneModel reputationSceneModel, KeyboardMouseReputationDialogView view, SkinCenterModel skinCenterModel, IImprisonmentYearsReadonlyModel claimedImprisonmentYearsModel, GlobalScreenContent globalScreenContent, IRoomConnection roomConnection, InputActions inputActions, BattleCharacterModel playerServerModel, IImprisonmentYearsReadonlyModel imprisonmentYearsModel) { }
+
+}
+

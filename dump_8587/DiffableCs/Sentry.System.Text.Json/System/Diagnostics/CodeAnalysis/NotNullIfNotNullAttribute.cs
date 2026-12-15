@@ -1,0 +1,21 @@
+namespace System.Diagnostics.CodeAnalysis;
+
+[AttributeUsage(10368, AllowMultiple = True, Inherited = False)]
+internal sealed class NotNullIfNotNullAttribute : Attribute
+{
+	[CompilerGenerated]
+	private readonly string <ParameterName>k__BackingField; //Field offset: 0x10
+
+	public string ParameterName
+	{
+		[CompilerGenerated]
+		 get { } //Length: 5
+	}
+
+	public NotNullIfNotNullAttribute(string parameterName) { }
+
+	[CompilerGenerated]
+	public string get_ParameterName() { }
+
+}
+
