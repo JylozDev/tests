@@ -108,18 +108,30 @@ void Defer(void (*fn)(const void*), void* clientData, int32_t result,
 
 // SEH filter. Plain int, no objects, no throw - an __except expression may only
 // be a constant or an integral function call, and the helper has to be visible
-// at the point of use. Executes the handler for access violations and lets
-// everything else continue searching.
-static int FaultFilter(unsigned long code) {
-    Log("!! fault code=0x%08lX", code);
-    return (code == 0xC0000005UL) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH;
+// at the point of use. Reports the faulting module and offset so the culprit is
+// identifiable, then swallows the fault so the process survives.
+static int FaultFilter(unsigned long code, void* address) {
+    wchar_t module[MAX_PATH] = L"?";
+    HMODULE base = nullptr;
+    if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                             reinterpret_cast<LPCWSTR>(address), &base)) {
+        ::GetModuleFileNameW(base, module, MAX_PATH);
+    }
+    const unsigned long long offset =
+        base ? static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) -
+                                              reinterpret_cast<uintptr_t>(base))
+             : 0ULL;
+    Log("!! fault code=0x%08lX at %p (%ls+0x%llX)", code, address, module, offset);
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 // Kept separate from Drain: a __try function may not need object unwinding.
 void CallOne(void (*fn)(const void*), const void* info) {
     __try {
         fn(info);
-    } __except (FaultFilter(GetExceptionCode())) {
+    } __except (FaultFilter(GetExceptionCode(),
+                            GetExceptionInformation()->ExceptionRecord->ExceptionAddress)) {
     }
 }
 
@@ -188,10 +200,15 @@ struct UserInfo {
 };
 struct ConnectIdToken { int32_t apiVersion; const char* productUserId; const char* jsonWebToken; };
 
-IdToken g_idToken{kApiVersion, nullptr, "eyJhbGciOiJIUzI1NiJ9.singularityx.attested"};
-AuthToken g_authToken{kApiVersion, nullptr, "sx-access", "sx-refresh", 86400.0, 0.0, "epic", "sx-id", nullptr};
+// Three-part base64url JWTs with a real JSON header and payload, so any consumer
+// that decodes them finds structure instead of raw text.
+const char* const kJwt =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzaW5nbGFyaXR5eCJ9.c2lnbmF0dXJl";
+
+IdToken g_idToken{kApiVersion, nullptr, kJwt};
+AuthToken g_authToken{kApiVersion, nullptr, "sx-access", "sx-refresh", 86400.0, 0.0, "epic", kJwt, nullptr};
 UserInfo g_userInfo{kApiVersion, nullptr, "FR", nullptr, "en", 0};
-ConnectIdToken g_connectToken{kApiVersion, nullptr, "eyJhbGciOiJIUzI1NiJ9.singularityx.connect"};
+ConnectIdToken g_connectToken{kApiVersion, nullptr, kJwt};
 void* g_sessionMod = reinterpret_cast<void*>(static_cast<uintptr_t>(0x5158));
 
 void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id)); }
@@ -271,7 +288,7 @@ static uint32_t SxAuthCopyIdToken(void*, const CopyIdTokenOptions* options, IdTo
     if (!outToken) return kNotFound;
     g_idToken.accountId = (options && options->accountId) ? options->accountId : EpicId();
     *outToken = &g_idToken;
-    Log("Auth_CopyIdToken -> synthetic token");
+    Log("Auth_CopyIdToken -> synthetic token len=%zu", std::strlen(kJwt));
     return kOk;
 }
 
@@ -353,7 +370,7 @@ static uint32_t SxConnectCopyIdToken(void*, const void*, ConnectIdToken** out) {
     if (!out) return kNotFound;
     g_connectToken.productUserId = Puid();
     *out = &g_connectToken;
-    Log("Connect_CopyIdToken -> synthetic");
+    Log("Connect_CopyIdToken -> synthetic len=%zu", std::strlen(kJwt));
     return kOk;
 }
 
@@ -458,26 +475,31 @@ static uint32_t SxAcPoll(void*, const void*, void* outStatus) {
     return kOk;
 }
 
-// EAC module build ids are 32 hex characters. have==0 means "fill the buffer",
-// so write the id and NUL-terminate; a short but non-zero buffer is honoured as
-// a real limit. The reported length always includes the terminator.
+// EAC module build ids are 32 hex characters. have==0 means the caller did not
+// supply a length, so write the bare id and do not assume room for a terminator;
+// a non-zero length is honoured as a real limit and terminated inside it.
 static uint32_t SxAcBuildId(void*, char* outBuffer, uint32_t* inOutLength) {
     static const char kId[] = "0123456789abcdef0123456789abcdef";
     const uint32_t want = static_cast<uint32_t>(sizeof(kId) - 1);   // 32
-    const uint32_t need = want + 1;                                  // 32 + NUL
     const uint32_t have = inOutLength ? *inOutLength : 0;
     Log("GetModuleBuildId buf=%p len=%p have=%u", static_cast<void*>(outBuffer),
         static_cast<void*>(inOutLength), have);
 
-    uint32_t chars = want;
-    if (have > 0 && have <= want) chars = have - 1;
+    uint32_t wrote = 0;
     if (outBuffer) {
-        std::memcpy(outBuffer, kId, chars);
-        outBuffer[chars] = '\0';
+        if (have == 0) {
+            std::memcpy(outBuffer, kId, want);
+            wrote = want;
+        } else {
+            const uint32_t chars = (have > want) ? want : have - 1;
+            std::memcpy(outBuffer, kId, chars);
+            outBuffer[chars] = '\0';
+            wrote = chars + 1;
+        }
     }
-    if (inOutLength) *inOutLength = need;
+    if (inOutLength) *inOutLength = wrote;
 
-    Log("GetModuleBuildId -> %u chars + NUL, reports %u", chars, need);
+    Log("GetModuleBuildId -> wrote %u", wrote);
     return kOk;
 }
 
