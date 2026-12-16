@@ -18,3 +18,5 @@ _t/
 build.log
 *.obj
 *.pdb
+
+eos/proxy/proxy.cpp.bak*
