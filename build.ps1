@@ -1,4 +1,4 @@
-﻿<#
+<#
   build.ps1 ??? Singularity-X reference build driver.
 
   Why not CMake / .vcxproj: the reference image carries only an MSVC
@@ -83,6 +83,7 @@ try {
         'sx-shim' = 'shims\sx-shim\main.cpp'
         'sx-cli'  = 'tools\sx-cli\main.cpp'
         'eos-proxy' = 'eos\proxy\proxy.cpp'
+        'nx-stub' = 'nx\stub.cpp'
         'sx-eac-service' = 'eac\service.cpp'
     }
 

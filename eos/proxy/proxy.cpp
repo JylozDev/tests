@@ -1090,7 +1090,11 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
 
 // The stock SDK carries .eos and _RDATA sections; the in-game agent treats a
 // module without them as an unknown build, so keep the section names present.
+#pragma comment(linker, "/INCLUDE:sx_eos_marker")
+#pragma comment(linker, "/INCLUDE:sx_rdata_marker")
+extern "C" {
 #pragma section(".eos", read)
 __declspec(allocate(".eos")) unsigned char sx_eos_marker[16] = { 0 };
 #pragma section("_RDATA", read)
 __declspec(allocate("_RDATA")) unsigned char sx_rdata_marker[8] = { 0 };
+}
