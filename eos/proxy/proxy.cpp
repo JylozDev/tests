@@ -25,6 +25,10 @@
 // Completions are QUEUED and drained primarily on EOS_Platform_Tick so they land
 // on the game's own tick thread. A worker thread takes over only when Tick has
 // gone quiet, since some bindings swallow off-thread completions.
+//
+// INIT PATH: EOS_Initialize / EOS_Shutdown / EOS_GetVersion / EOS_Mercury_Initialize
+// are forwarded but logged, because a failure there aborts the game before any
+// overridden call runs and leaves no trace otherwise.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -270,6 +274,38 @@ void* g_sessionMod = reinterpret_cast<void*>(0x5158);
 
 void FillId(uint8_t* buf, const char* id) { std::memcpy(buf + 16, &id, sizeof(id)); }
 
+// ===== init path (forwarded, logged) =========================================
+
+static int32_t SxInitialize(const void* options) {
+    LogHex("EOS_Initialize options", options, 32);
+    auto f = Fwd<int32_t (*)(const void*)>("EOS_Initialize");
+    const int32_t r = f ? f(options) : -1;
+    Log("EOS_Initialize -> %d", r);
+    return r;
+}
+
+static int32_t SxShutdown() {
+    auto f = Fwd<int32_t (*)()>("EOS_Shutdown");
+    const int32_t r = f ? f() : -1;
+    Log("EOS_Shutdown -> %d", r);
+    return r;
+}
+
+static const char* SxGetVersion() {
+    auto f = Fwd<const char* (*)()>("EOS_GetVersion");
+    const char* v = f ? f() : "";
+    Log("EOS_GetVersion -> %s", v ? v : "(null)");
+    return v;
+}
+
+static int32_t SxMercuryInit(const void* options) {
+    LogHex("EOS_Mercury_Initialize options", options, 32);
+    auto f = Fwd<int32_t (*)(const void*)>("EOS_Mercury_Initialize");
+    const int32_t r = f ? f(options) : -1;
+    Log("EOS_Mercury_Initialize -> %d", r);
+    return r;
+}
+
 // ===== emulated surface ======================================================
 
 static void SxPlatformTick(void* handle) {
@@ -309,6 +345,7 @@ static void* SxGetAntiCheat(void* p) {
 }
 
 static void* SxPlatformCreate(const void* options) {
+    LogHex("Platform_Create options", options, 32);
     auto fn = Fwd<void* (*)(const void*)>("EOS_Platform_Create");
     void* handle = fn ? fn(options) : nullptr;
     Log("Platform_Create -> %p", handle);
@@ -712,6 +749,10 @@ void ResolveAll() {
 
     struct Override { const char* name; FARPROC fn; };
     const Override kOverrides[] = {
+        {"EOS_Initialize", reinterpret_cast<FARPROC>(&SxInitialize)},
+        {"EOS_Shutdown", reinterpret_cast<FARPROC>(&SxShutdown)},
+        {"EOS_GetVersion", reinterpret_cast<FARPROC>(&SxGetVersion)},
+        {"EOS_Mercury_Initialize", reinterpret_cast<FARPROC>(&SxMercuryInit)},
         {"EOS_Platform_Tick", reinterpret_cast<FARPROC>(&SxPlatformTick)},
         {"EOS_Platform_GetAuthInterface", reinterpret_cast<FARPROC>(&SxGetAuth)},
         {"EOS_Platform_GetConnectInterface", reinterpret_cast<FARPROC>(&SxGetConnect)},
@@ -907,4 +948,3 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
 }
 
 }  // extern "C"
-

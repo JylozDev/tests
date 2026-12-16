@@ -1,0 +1,5 @@
+{
+    "http": 7778,
+    "logging": true,
+    "tcp": 7777
+}
